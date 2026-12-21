@@ -110,17 +110,33 @@ fn during_input(release: bool) -> Session {
 #[ignore = "sends a real paste in an isolated Electron profile on disposable Windows runners"]
 fn electron_composer() {
     assert_eq!(std::env::var("COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP").as_deref(), Ok("1"));
+    // Close the isolated app even when an assertion fails. Otherwise its
+    // locked executable can hide the real failure during runner cleanup.
+    struct Composer(std::process::Child, std::path::PathBuf);
+    impl Drop for Composer {
+        fn drop(&mut self) {
+            if let Ok(None) = self.0.try_wait() {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+            let _ = std::fs::remove_dir_all(&self.1);
+        }
+    }
     let electron = std::env::var_os("COMMABIRD_TEST_ELECTRON").unwrap();
     let profile = std::env::temp_dir().join(format!("commabird-chat-{}", std::process::id()));
-    let mut child = std::process::Command::new(electron)
+    let child = std::process::Command::new(electron)
         .arg(format!("--user-data-dir={}", profile.display()))
         .arg("build-support/electron-test.cjs")
         .spawn().unwrap();
+    let mut composer = Composer(child, profile);
     let active = || unsafe { GetForegroundWindow() };
-    wait_for("the empty composer", || text(active()) == "CommaBird composer | (empty)");
+    wait_for("the search box", || text(active()) == "CommaBird search");
     let app = active();
+    Destination::assert_tab_cancels(|| {
+        wait_for("the empty composer", || text(active()) == "CommaBird composer | (empty)");
+    });
     let s = during_input(true);
-    let _ = crate::context::nearby();
+    assert!(s.target.nearby().is_some(), "the composer's focus was not confirmed");
     std::thread::sleep(Duration::from_secs(2));
     assert!(s.target.has_field(), "the composer was not identified");
     let final_text = "If it rains, we can stay inside.";
@@ -148,8 +164,7 @@ fn electron_composer() {
     eprintln!("Electron kept the first sentence and corrected the second after pointer movement during lookup");
 
     unsafe { PostMessageW(Some(app), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
-    wait_for("the test app to exit", || child.try_wait().unwrap().is_some());
-    let _ = std::fs::remove_dir_all(profile);
+    wait_for("the test app to exit", || composer.0.try_wait().unwrap().is_some());
 }
 
 #[test]
@@ -200,6 +215,7 @@ fn paste_and_replace() {
     });
     assert!(delivery::insert(&just_started, "", "late focus", None).is_err());
     assert!(delivery::insert(&stale, "", "wrong field", None).is_err());
+    assert!(!stale.target.without_initial_field().current());
     assert_eq!(text(second), "");
     assert_eq!(text(first), format!("Notes: {final_text}"));
     assert_eq!(clipboard.get_text().unwrap(), "original");

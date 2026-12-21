@@ -28,6 +28,19 @@ def words(text):
     return re.findall(r"\w+", text.casefold())
 
 
+def marks(text):
+    # Count words before each mark. Moving a comma should fail even if the
+    # transcript still has the right number and sequence of marks.
+    positions = []
+    word_count = 0
+    for token in re.findall(r"\w+|[^\w\s]", text):
+        if re.match(r"\w", token):
+            word_count += 1
+        else:
+            positions.append((word_count, token))
+    return positions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
@@ -60,7 +73,7 @@ def main():
                 "words_match": words(text) == words(expected),
                 "exact": text == expected,
                 "end_mark": text.endswith(expected[-1]),
-                "punctuation": re.findall(r"[^\w\s]", text) == re.findall(r"[^\w\s]", expected),
+                "punctuation": marks(text) == marks(expected),
                 "kept_not": "not" in words(text) if "not" in words(expected) else None,
             }
             print(json.dumps(record, ensure_ascii=False))

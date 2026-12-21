@@ -8,6 +8,8 @@ The workflow uses disposable GitHub-hosted machines. Windows exercises a native 
 
 Jobs require no personal computers, API keys, microphone, desktop profiles or developer certificates. Test bundles disappear with their runners. Nothing is uploaded to the installer feed. The public website check reads the download and update routes without running the downloaded files.
 
+The macOS replay sends 64 synthesized speech clips and 105 noise or unvoiced clips through both audio paths. No generated noise should reach recognition. A separate set of 12 sentences checks offline English recognition with cleanup off. All words, both negations and all ending marks must survive. The recorded baseline also requires correct punctuation placement on at least 11 sentences and an exact match including case on at least 10. The job prints the synthetic examples for review.
+
 ## Reproduce a check independently
 
 Start at the root of your checkout or extracted source archive. Spaces in paths are fine for the browser and Mac commands. Use a Linux path without spaces for the MinGW helper. No Git checkout, GitHub runner, publishing tokens, Firebase project or Apple Developer account is required.

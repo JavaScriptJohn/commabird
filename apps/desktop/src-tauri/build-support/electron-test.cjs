@@ -5,6 +5,7 @@ const { app, BrowserWindow } = require('electron')
 const html = `<!doctype html>
 <main>
   <div id="stream"></div>
+  <input id="search" aria-label="Search">
   <div id="composer" role="textbox" aria-multiline="true" contenteditable="true"><p><br></p></div>
 </main>
 <script>
@@ -14,7 +15,9 @@ const html = `<!doctype html>
   }
   composer.addEventListener('focus', report)
   composer.addEventListener('input', report)
-  composer.focus()
+  const search = document.getElementById('search')
+  search.addEventListener('focus', () => { document.title = 'CommaBird search' })
+  search.focus()
   let n = 0
   setInterval(() => { document.getElementById('stream').textContent = 'Message ' + ++n }, 120)
 </script>`

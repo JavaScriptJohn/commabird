@@ -1,5 +1,5 @@
 //! Exercise the real Windows focus checks across processes. A private
-//! browser page switches between two inputs inside the same native control.
+//! browser page switches between fields inside the same native control.
 #![cfg(windows)]
 
 use commabird_engine_tests::context;
@@ -48,46 +48,45 @@ fn check_browser(field: &str) {
     std::fs::create_dir(&root).unwrap();
     let page = root.join("test.html");
     std::fs::write(&page, format!(r#"<!doctype html>
-        {field}{field}
+        {field}{field}{field}
         <script>
-        const [first, second] = document.querySelectorAll('input,textarea,div');
+        const [start, first, second] = document.querySelectorAll('input,textarea,div');
+        start.id = 'start';
         first.id = 'first';
         second.id = 'second';
         document.addEventListener('focusin', e => document.title = 'CommaBird-focus-' + e.target.id);
-        first.focus();
+        start.focus();
         </script>"#)).unwrap();
     let mut browser = Command::new(chrome)
         .args(["--no-first-run", "--no-default-browser-check", "--disable-background-networking"])
         .arg(format!("--user-data-dir={}", root.join("profile").display()))
         .arg(format!("--app=file:///{}", page.to_string_lossy().replace('\\', "/")))
         .spawn().unwrap();
-    let window = wait_for_title("CommaBird-focus-first");
+    // First exercise an actual field switch while the browser's accessibility
+    // tree starts. A fresh dictation after the switch must identify the editor.
+    let window = wait_for_title("CommaBird-focus-start");
+    destination::Destination::assert_tab_cancels(|| {
+        assert_eq!(window, wait_for_title("CommaBird-focus-first"));
+    });
     let target = destination::Destination::capture();
-    let _ = context::nearby();
+    assert!(target.nearby().is_some(), "screen context could not confirm the stable editor");
     std::thread::sleep(Duration::from_millis(500));
     let early = target.current();
     std::thread::sleep(Duration::from_secs(2));
     let final_paste = target.current();
     let identified = target.has_field();
-    // Both elements share a native control. Moving before UIA's first
-    // answer must not turn the second element into the original target.
-    let mut second = HWND::default();
-    let pending = destination::Destination::capture_during(|| {
-        use windows::Win32::UI::Input::KeyboardAndMouse::*;
-        let tab = |flags| INPUT {
-            r#type: INPUT_KEYBOARD,
-            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_TAB, dwFlags: flags, ..Default::default() } },
-        };
-        let keys = [tab(KEYBD_EVENT_FLAGS(0)), tab(KEYEVENTF_KEYUP)];
-        assert_eq!(unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) }, 2);
-        second = wait_for_title("CommaBird-focus-second");
+    // Repeat with the accessibility tree active, then verify that even
+    // the previously confirmed target cannot authorize another field.
+    destination::Destination::assert_tab_cancels(|| {
+        assert_eq!(window, wait_for_title("CommaBird-focus-second"));
     });
-    let interrupted = !pending.current();
     let moved = !target.current();
+    let late = target.without_initial_field().current();
+    assert!(target.nearby().is_none(), "screen context followed the wrong field");
     let _ = browser.kill();
     let _ = browser.wait();
     let _ = std::fs::remove_dir_all(root);
-    eprintln!("Browser field identified={identified}, early={early}, final={final_paste}, move detected={moved}, move during lookup detected={interrupted}");
-    assert_eq!(window, second);
-    assert!(identified && early && final_paste && moved && interrupted);
+    eprintln!("Browser field identified={identified}, early={early}, final={final_paste}, move detected={moved}");
+    assert!(!late, "a late accessibility answer cannot authorize the second field");
+    assert!(identified && early && final_paste && moved);
 }

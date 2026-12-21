@@ -235,15 +235,14 @@ fn begin(app: &AppHandle, core: &Shared, force_command: bool) -> bool {
                     // words, not the person's: as hints they made the speech
                     // check throw away what was said there.
                     let own = front.as_ref().is_some_and(frontapp::is_own_window);
-                    let read_screen = read_screen && !own;
-                    let near = if read_screen { context::nearby() } else { context::Nearby::default() };
-                    if read_screen {
-                        let why = if near.before.is_none() { format!(" ({})", context::last_miss()) } else { String::new() };
-                        diag::log(&format!("screen at start: {}{why}", context::spot(near.before.as_deref()).name()));
-                    } else if own {
+                    if own {
                         diag::log("dictating into CommaBird's own window: screen not read");
+                        return;
                     }
-                    if !target.current() { return; }
+                    if !read_screen { return; }
+                    let Some(near) = target.nearby() else { return; };
+                    let why = if near.before.is_none() { format!(" ({})", context::last_miss()) } else { String::new() };
+                    diag::log(&format!("screen at start: {}{why}", context::spot(near.before.as_deref()).name()));
                     let mut c = chunks.lock();
                     if c.closed { return; }
                     c.keep.extend(near.words.iter().cloned());

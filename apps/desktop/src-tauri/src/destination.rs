@@ -93,6 +93,38 @@ impl Destination {
         target
     }
 
+    /// Model a provider that only started answering after the first lookup.
+    #[cfg(all(test, windows))]
+    pub(crate) fn without_initial_field(&self) -> Self {
+        Self { focus: Arc::new(OnceLock::from(None)), ..self.clone() }
+    }
+
+    /// In the isolated browser and Electron fixtures, move to the next field
+    /// before the provider answers. Check the completed decision, since a
+    /// lookup that's still pending can also give a temporary negative result.
+    #[cfg(all(test, windows))]
+    pub(crate) fn assert_tab_cancels(wait_for_field: impl FnOnce()) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        assert_eq!(std::env::var("COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP").as_deref(), Ok("1"));
+        let target = Self::capture_during(|| {
+            let tab = |flags| INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_TAB, dwFlags: flags, ..Default::default() } },
+            };
+            let keys = [tab(KEYBD_EVENT_FLAGS(0)), tab(KEYEVENTF_KEYUP)];
+            assert_eq!(unsafe { SendInput(&keys, std::mem::size_of::<INPUT>() as i32) }, 2);
+            wait_for_field();
+        });
+        let start = std::time::Instant::now();
+        while target.focus.get().is_none() && start.elapsed() < Duration::from_secs(4) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(target.same_window());
+        assert!(matches!(target.focus.get(), Some(Some(Focus::Interrupted))), "Tab did not interrupt lookup");
+        assert!(!target.current() && target.nearby().is_none());
+        eprintln!("Moving to a different field during lookup blocked both paste and screen context");
+    }
+
     pub fn same_window(&self) -> bool {
         self.window.is_some() && self.window == foreground()
     }
@@ -151,6 +183,13 @@ impl Destination {
         // the same window. This case never qualifies for an erase.
         if captured.is_none() {
             #[cfg(windows)]
+            if !matches!(observe_focus(continuing), Ok(None)) || !self.original_target() {
+                // We can't prove a newly visible field is the original one.
+                // A timeout is also insufficient evidence for a blind paste.
+                crate::diag::log("paste check: could not confirm a window-only destination");
+                return false;
+            }
+            #[cfg(windows)]
             if let Some(control) = self.control {
                 // Some Windows apps expose a native child control but no
                 // UIA field. A control alone can never authorize deletion.
@@ -186,6 +225,16 @@ impl Destination {
     pub fn same_field(&self, other: &Self) -> bool {
         self.has_field() && self.window == other.window
             && known_match(self.focus.get().and_then(Option::as_ref), other.focus.get().and_then(Option::as_ref))
+    }
+
+    /// Only called when screen context is enabled. Avoid racing a browser's
+    /// first Windows accessibility lookup with another query for the text.
+    /// If the field isn't known in time, skip hints for this dictation.
+    pub(crate) fn nearby(&self) -> Option<crate::context::Nearby> {
+        #[cfg(windows)]
+        if !self.current() || !self.has_field() { return None; }
+        let near = crate::context::nearby();
+        self.current().then_some(near)
     }
 
     /// A read is usable for editing only with a stable target on both
@@ -441,9 +490,11 @@ pub(crate) const MENU_MASK: usize = 0x5359_534D;
 fn resolve_initial(mut first: Option<Focus>, unchanged: impl Fn() -> bool, mut read: impl FnMut() -> Option<Focus>) -> Option<Focus> {
     if !unchanged() { return Some(Focus::Interrupted); }
     if !matches!(first, None | Some(Focus::Pane(_))) { return first; }
-    let start = std::time::Instant::now();
+    // The retry budget limits starting another read. A field already
+    // returned under the watch must not become a window-only answer
+    // just because the provider took longer than that budget.
     let next = retry_focus(
-        || start.elapsed() < Duration::from_millis(550) && unchanged(),
+        &unchanged,
         || {
             let now = read()?;
             // A slow provider can go from no answer, to the host pane,
@@ -504,13 +555,18 @@ fn read_focus(_window: usize, _continuing: bool) -> Option<Focus> {
 
 #[cfg(windows)]
 fn read_focus(_window: usize, continuing: bool) -> Option<Focus> {
+    observe_focus(continuing).ok().flatten()
+}
+
+#[cfg(windows)]
+fn observe_focus(continuing: bool) -> Result<Option<Focus>, std::sync::mpsc::RecvTimeoutError> {
     // UI Automation can block on another process. Only integer IDs cross
     // threads, never COM interfaces.
     let (send, recv) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = send.send(runtime_id(continuing));
     });
-    recv.recv_timeout(Duration::from_millis(300)).ok().flatten()
+    recv.recv_timeout(Duration::from_millis(300))
 }
 
 #[cfg(windows)]
@@ -607,6 +663,16 @@ mod tests {
         let mut reads = [Some(Focus::Pane(vec![99])), field()].into_iter();
         assert_eq!(resolve_initial(pane(), || true, || reads.next().unwrap()), pane());
         assert_eq!(reads.next(), Some(field()));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_slow_answer_under_the_focus_watch_keeps_its_identity() {
+        let field = resolve_initial(None, || true, || {
+            std::thread::sleep(Duration::from_millis(570));
+            Some(Focus::Element(vec![456]))
+        });
+        assert_eq!(field, Some(Focus::Element(vec![456])));
     }
 
     #[cfg(windows)]

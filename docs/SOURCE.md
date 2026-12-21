@@ -29,6 +29,6 @@ To get newer code, keep work on a feature branch and update a clean `main` check
 
 ## What the checks cover
 
-The [portable tests](../apps/desktop/engine-tests) exercise audio cutting, cleanup, silence and simulated calls without personal recordings. The native tests depend on the operating system. The Linux clipboard exercise uses a disposable X display. The Windows cross-build produces test executables that need an interactive Windows session to run.
+The [portable tests](../apps/desktop/engine-tests) exercise audio cutting, cleanup, silence and simulated calls without personal recordings. The [Desktop workflow](../.github/workflows/desktop.yml) builds and tests native packages on GitHub. The Linux clipboard exercise uses a disposable X display. Windows uses an interactive desktop for native, Chrome and Electron field checks.
 
-The [offline replay tools](../apps/desktop/src-tauri/build-support) accept synthetic fixtures. The speech replay counts how many clips produce text. The field replay compares words, exact text, the final mark and negation. They answer different questions. Real microphones, accents, background noise and cleanup models can change results.
+The [offline replay tools](../apps/desktop/src-tauri/build-support) use generated samples in CI. The speech replay checks silence, noise, short replies and longer speech through both the raw and microphone paths. The field replay compares words, exact text, punctuation placement, the final mark and negation. It measures offline English recognition with cleanup disabled. Real microphones, accents, background noise and cleanup models can change results.

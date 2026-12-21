@@ -237,7 +237,10 @@ def check(args, mode, cases, tmp):
                 # Public environments can contain real background speech.
                 # Score the fallback separately from the model's own VAD hits.
                 ok = group not in ("Typing", "AirConditioner") or row["speech_ms"] > 0 or not row["sent"]
-            if group == "Unvoiced burst" and row["sent"]:
+            # Ambiguous real-world recordings are scored separately. A
+            # generated noise reaching the recognizer is already a miss,
+            # even if it happens to decode to an empty string this time.
+            if group in ("Unvoiced burst", "Synthetic noise") and row["sent"]:
                 ok = False
             if not ok:
                 failures.append(path.name)
