@@ -212,6 +212,15 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dv "$app" 2>&1 | grep -Fx 'Signature=adhoc'
           python3 build-support/profile-smoke.py --binary "$app/Contents/MacOS/commabird-source"
+      - name: Check Mac Dock visibility, background launch and reopen
+        if: runner.os == 'macOS'
+        timeout-minutes: 3
+        working-directory: apps/desktop/src-tauri
+        env:
+          COMMABIRD_RUNNER: ${{ runner.environment }}
+        run: |
+          xcrun swiftc -swift-version 5 -o "$RUNNER_TEMP/dock-test" build-support/mac-dock-test.swift
+          "$RUNNER_TEMP/dock-test" "target/debug/bundle/macos/CommaBird Source.app"
       - name: Replay generated speech and noise
         if: runner.os == 'macOS'
         timeout-minutes: 18

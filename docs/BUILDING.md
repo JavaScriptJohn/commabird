@@ -8,6 +8,10 @@ The workflow uses disposable GitHub-hosted machines. Windows exercises a native 
 
 Jobs require no personal computers, API keys, microphone, desktop profiles or developer certificates. Test bundles disappear with their runners. Nothing is uploaded to the installer feed. The public website check reads the download and update routes without running the downloaded files.
 
+The Mac job launches the packaged app with temporary settings and checks its activation policy and main window. It covers an older profile with no Dock preference, a menu bar launch, and a background launch followed by a Launch Services reopen. This uses the same `--hidden` argument as a login launch, without registering a login item. Chromium and WebKit check that only the Mac interface offers the switch.
+
+For a hands-on check, toggle **Settings → System → Hide the Dock icon** several times. Close and reopen the window from the menu bar and Finder. Switch away immediately after hiding the icon and confirm focus stays where you put it. In the practice field, try ⌘A, ⌘C, ⌘V and ⌘Z with the icon hidden, then turn the switch off to restore the Dock and ⌘Tab entry.
+
 Windows and Linux also download the pinned offline cleanup engine to a disposable directory. They check its size and SHA-256 digest, unpack it with the app’s installer and confirm the server and library are present. The test never starts the downloaded server or sends it any data.
 
 The macOS replay sends 64 synthesized speech clips and 105 noise or unvoiced clips through both audio paths. No generated noise should reach recognition. A separate set of 12 sentences checks offline English recognition with cleanup off. All words, both negations and all ending marks must survive. The recorded baseline also requires correct punctuation placement on at least 11 sentences and an exact match including case on at least 10. The job prints the synthetic examples for review.
