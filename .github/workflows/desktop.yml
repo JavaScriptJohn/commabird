@@ -1,0 +1,178 @@
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_DEV_STRIP: none
+  CARGO_BUILD_JOBS: '3'
+  CMAKE_BUILD_PARALLEL_LEVEL: '3'
+  CARGO_NET_RETRY: '4'
+
+jobs:
+  privacy:
+    name: Public source audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check all branches, tags and the proposed tree for secrets
+        shell: bash
+        run: |
+          curl -fsSL --proto '=https' --retry 3 -o "$RUNNER_TEMP/scanner.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/scanner.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/scanner.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact=100 --log-opts='--all' .
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
+      - name: Check the published offline demo
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/demo"
+          cd "$RUNNER_TEMP/demo"
+          curl -fsSL --proto '=https' --retry 3 -O \
+            https://github.com/JavaScriptJohn/commabird/releases/download/v0.21.1-source/CommaBird-demo.zip
+          echo 'f1cc75b3cdf907ba9dad04d83950869e8fcad71a2b7b0e16ac8051e5fb295f0a  CommaBird-demo.zip' | sha256sum -c -
+          unzip -q CommaBird-demo.zip
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
+
+  engine:
+    name: Speech and text rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: rustup update stable --no-self-update
+      - run: cargo +stable test --release --locked --manifest-path apps/desktop/engine-tests/Cargo.toml
+
+  interface:
+    name: Offline interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run demo --workspace @commabird/desktop
+      - name: Check simulated dictation and history in Chromium and WebKit
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node apps/desktop/tools/check-demo.cjs
+
+  native:
+    name: Desktop on ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2025, platform: Windows, bundle: nsis}
+          - {os: macos-26, platform: macOS, bundle: app}
+          - {os: ubuntu-24.04, platform: Linux, bundle: deb}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install Linux desktop libraries
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update -q
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config cmake file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev \
+            libasound2-dev libdbus-1-dev libpulse-dev libssl-dev xvfb xauth
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Native unit tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked --lib
+      - name: Exercise native editing, Chrome fields and an Electron composer
+        if: runner.os == 'Windows'
+        env:
+          COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP: '1'
+          COMMABIRD_RUNNER: ${{ runner.environment }}
+        run: node .github/scripts/windows-desktop.mjs
+      - name: Check X11 paste and clipboard restoration in a private display
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          cargo test --locked --lib -- --ignored --exact x11_test::paste_and_restore | tee "$RUNNER_TEMP/x11.log"
+          grep -q '^test result: ok\. 1 passed;' "$RUNNER_TEMP/x11.log"
+      - name: Exercise delayed reads on private pasteboards
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          xcrun swiftc -swift-version 5 -parse-as-library -o "$RUNNER_TEMP/paste-test" \
+            swift/Pasteboard.swift build-support/mac-paste-test.swift
+          "$RUNNER_TEMP/paste-test"
+      - name: Build the standalone desktop bundle
+        run: npm run tauri --workspace @commabird/desktop -- build --debug --bundles ${{ matrix.bundle }} --ci -- --locked
+      - name: Verify the Debian package and profile isolation
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          dpkg-deb -x target/debug/bundle/deb/*.deb "$RUNNER_TEMP/package"
+          python3 build-support/profile-smoke.py --binary "$RUNNER_TEMP/package/usr/bin/commabird-source"
+      - name: Check the Windows installer and profile isolation
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop/src-tauri
+        shell: pwsh
+        run: |
+          $bundle = @(Get-ChildItem target/debug/bundle/nsis -Filter '*-setup.exe')
+          if ($bundle.Count -ne 1) { throw 'Expected one installer' }
+          $process = Start-Process $bundle[0].FullName -ArgumentList '/S' -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw 'Installation failed' }
+          python build-support/profile-smoke.py --binary "$env:LOCALAPPDATA\CommaBird Source\commabird-source.exe"
+      - name: Verify the ad hoc app signature and profile isolation
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          app='target/debug/bundle/macos/CommaBird Source.app'
+          codesign --verify --deep --strict "$app"
+          codesign -dv "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+          python3 build-support/profile-smoke.py --binary "$app/Contents/MacOS/commabird-source"
+      - name: Replay generated speech, noise and punctuation examples
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          bin='target/debug/bundle/macos/CommaBird Source.app/Contents/MacOS/commabird-source'
+          models="$RUNNER_TEMP/verified-models"
+          python3 build-support/speech-replay.py --commabird "$bin" --models "$models" --fetch --mac-voices
+          python3 build-support/field-replay.py --binary "$bin" --models "$models"
