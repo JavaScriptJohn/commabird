@@ -1258,7 +1258,7 @@ function LiveDictation({ go }: { go: (page: string) => void }) {
 }
 
 export function Settings({ go }: { go: (page: string) => void }) {
-  const { prefs, updatePrefs, version } = useStore();
+  const { prefs, updatePrefs, version, toast } = useStore();
   const [tab, setTab] = useTab('settings', SETTINGS_TABS);
   return (
     <div className="page">
@@ -1412,6 +1412,22 @@ export function Settings({ go }: { go: (page: string) => void }) {
                 <div className="sub">This build has its own settings and history. It will never install official updates.</div>
               </div>
             </div>
+            {isMac && (
+              <div className="row-item">
+                <div className="grow">
+                  <div className="label">Hide the Dock icon</div>
+                  <div className="sub">On this Mac, CommaBird also leaves ⌘Tab. Click the bird in the menu bar to reopen the window.</div>
+                </div>
+                <Toggle
+                  label="Hide the Dock icon"
+                  on={prefs.hideDockIcon}
+                  onChange={async (hideDockIcon) => {
+                    const error = await updatePrefs({ hideDockIcon });
+                    if (error) toast(error);
+                  }}
+                />
+              </div>
+            )}
             <div className="row-item">
               <div className="grow">
                 <div className="label">Runs in the background</div>

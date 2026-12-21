@@ -510,6 +510,25 @@ mod tests {
     const ACCOUNT: Scope = Scope { account: true, joining: false };
     const JOINING: Scope = Scope { account: true, joining: true };
 
+    #[test]
+    fn dock_icon_is_local_even_when_two_macs_sync() {
+        for scope in [ACCOUNT, Scope { account: false, joining: false }] {
+            let mut first = Stored::default();
+            let old = first.clone();
+            first.prefs.hide_dock_icon = true;
+            stamp_changes(&old, &mut first);
+            assert_eq!(first.prefs.sync_stamps, old.prefs.sync_stamps);
+
+            let shared = merge(&mut first, None, scope, 100, BTreeMap::new).file;
+            assert!(!serde_json::to_string(&shared).unwrap().contains("hideDockIcon"));
+            let mut second = Stored::default();
+            let joined = merge(&mut second, Some(shared), scope, 200, BTreeMap::new);
+            assert!(!second.prefs.hide_dock_icon);
+            merge(&mut first, Some(joined.file), scope, 300, BTreeMap::new);
+            assert!(first.prefs.hide_dock_icon);
+        }
+    }
+
     /// A change made in the settings window, as save_settings records it.
     fn edit(s: &mut Stored, change: impl FnOnce(&mut Stored)) {
         let old = s.clone();

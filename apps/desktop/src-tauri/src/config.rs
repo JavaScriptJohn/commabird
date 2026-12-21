@@ -160,6 +160,8 @@ pub struct Prefs {
     pub mcp_calls: bool,
     /// ...and dictations too (off until the user turns it on).
     pub mcp_dictations: bool,
+    /// Mac: keep only the menu bar icon. This preference stays on this Mac.
+    pub hide_dock_icon: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -244,6 +246,7 @@ impl Default for Prefs {
             learn_fixes: true,
             mcp_calls: false,
             mcp_dictations: false,
+            hide_dock_icon: false,
         }
     }
 }
@@ -297,7 +300,17 @@ pub fn save(path: &PathBuf, stored: &Stored) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::IgnoredApp;
+    use super::{IgnoredApp, Prefs};
+
+    #[test]
+    fn dock_icon_stays_until_hidden() {
+        // Settings saved before the option existed.
+        let old: Prefs = serde_json::from_str(r#"{"sounds":false}"#).unwrap();
+        assert!(!old.hide_dock_icon);
+        let hidden: Prefs = serde_json::from_str(r#"{"hideDockIcon":true}"#).unwrap();
+        assert!(hidden.hide_dock_icon);
+        assert_eq!(serde_json::to_value(hidden).unwrap()["hideDockIcon"], true);
+    }
 
     #[test]
     fn source_build_has_its_own_identity_and_no_update_feed() {

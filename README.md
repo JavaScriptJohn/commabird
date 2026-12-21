@@ -63,6 +63,8 @@ npm run tauri --workspace @commabird/desktop -- dev
 
 The local app is called **CommaBird Source**. It uses its own data folder, credential store and AI client entry. The default shortcut is **Ctrl + Alt + J** (**Control + Option + J** on Mac). Close another dictation app if it already owns that shortcut.
 
+On Mac, turn on **Settings → System → Hide the Dock icon** to keep CommaBird in the menu bar and out of the Dock and ⌘Tab. Click the bird in the menu bar to reopen the window. The setting starts off and stays on that Mac.
+
 This repository contains the standalone desktop app. Official account services, updater, diagnostics upload and signing infrastructure are separate. Source builds update when you pull changes and rebuild. The [source notes](docs/SOURCE.md) explain how these builds relate to the installers.
 
 ## Contribute

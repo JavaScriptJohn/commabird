@@ -25,6 +25,8 @@ mod config;
 mod context;
 mod destination;
 mod diag;
+#[cfg(target_os = "macos")]
+mod dock;
 mod diagnostics;
 mod dsp;
 mod edits;
@@ -308,6 +310,26 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+// A running app can be opened again by Finder or Spotlight. macOS can
+// promote an accessory back to a regular app during that handoff.
+fn reopen_main(app: &AppHandle) {
+    show_main(app);
+    #[cfg(target_os = "macos")]
+    if let Some(core) = app.try_state::<Shared>() {
+        let hidden = core.stored.lock().prefs.hide_dock_icon;
+        if hidden {
+            apply_dock_icon(app, true);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn apply_dock_icon(app: &AppHandle, hidden: bool) {
+    if let Err(e) = dock::apply(app, hidden) {
+        diag::log(&format!("dock icon: couldn't change it: {e}"));
+    }
+}
+
 // ---- commands --------------------------------------------------------------
 
 #[derive(Serialize)]
@@ -394,8 +416,14 @@ fn save_settings(
     if old.prefs.keep_dictation_audio && !s.prefs.keep_dictation_audio {
         dictaudio::clear(&core.dictations_dir);
     }
+    #[cfg(target_os = "macos")]
+    let dock_icon = (old.prefs.hide_dock_icon != s.prefs.hide_dock_icon).then_some(s.prefs.hide_dock_icon);
     drop(s);
     apply_game_mode(&app, &game_mode);
+    #[cfg(target_os = "macos")]
+    if let Some(hide) = dock_icon {
+        apply_dock_icon(&app, hide);
+    }
     let stamps_changed = old.prefs.sync_stamps != core.stored.lock().prefs.sync_stamps;
     if account::current().is_some() {
         if stamps_changed {
@@ -918,8 +946,11 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     linux_display_fixes();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(!hidden);
+    let app = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| reopen_main(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(
@@ -1141,19 +1172,36 @@ pub fn run() {
             learn_answer,
         ])
         .build(context)
-        .expect("error while running CommaBird")
-        .run(|_app, event| {
-            if let tauri::RunEvent::Exit = event {
-                flush_history();
-                if let Some(core) = _app.try_state::<Shared>() {
-                    if let Some(s) = core.silenced.lock().take() {
-                        outmute::restore(&s, &core.mute_marker);
-                    }
+        .expect("error while running CommaBird");
+
+    // Configure the event loop before launch so a hidden icon stays hidden
+    // during startup, including background launches at login.
+    #[cfg(target_os = "macos")]
+    let app = {
+        let mut app = app;
+        if let Ok(dir) = app.path().app_config_dir() {
+            let hidden = config::load(&dir.join("settings.json")).prefs.hide_dock_icon;
+            app.set_activation_policy(dock::policy(hidden));
+        }
+        app
+    };
+
+    app.run(|_app, event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = event {
+            reopen_main(_app);
+        }
+        if let tauri::RunEvent::Exit = event {
+            flush_history();
+            if let Some(core) = _app.try_state::<Shared>() {
+                if let Some(s) = core.silenced.lock().take() {
+                    outmute::restore(&s, &core.mute_marker);
                 }
-                #[cfg(target_os = "macos")]
-                exit_now(0);
             }
-        });
+            #[cfg(target_os = "macos")]
+            exit_now(0);
+        }
+    });
 }
 
 #[tauri::command]

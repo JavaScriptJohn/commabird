@@ -69,6 +69,23 @@ async function review(browserType) {
       await app.locator('.preview-copy').waitFor();
       assert.equal(await app.locator('.preview-copy textarea').inputValue(), 'https://github.com/JavaScriptJohn/commabird');
       await app.getByRole('button',{name:'Done'}).click();
+      await app.getByRole('button',{name:'Settings',exact:true}).click();
+      await app.getByRole('tab',{name:'System',exact:true}).click();
+      await app.getByText('Runs in the background',{exact:true}).waitFor();
+      const dock = app.getByRole('switch',{name:'Hide the Dock icon'});
+      if (platform === 'Macintosh') {
+        const checked = on => app.getByRole('switch',{name:'Hide the Dock icon',checked:on}).waitFor();
+        await checked(false);
+        await dock.press('Space');
+        await checked(true);
+        await app.getByRole('tab',{name:'General',exact:true}).click();
+        await app.getByRole('tab',{name:'System',exact:true}).click();
+        await checked(true);
+        await dock.click();
+        await checked(false);
+      } else {
+        assert.equal(await dock.count(), 0, 'Dock control shown on ' + platform);
+      }
     }
     await view('overlays');
     await page.locator('#chipState').selectOption('learn');

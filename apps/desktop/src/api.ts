@@ -74,6 +74,8 @@ export interface Prefs {
   mcpCalls: boolean;
   /** ...and dictations too. */
   mcpDictations: boolean;
+  /** Mac: no Dock icon, only the menu bar one. */
+  hideDockIcon: boolean;
 }
 
 /** Whether CommaBird may hear the computer's sound (to take it out of the mic). */
@@ -106,6 +108,7 @@ export const DEFAULT_PREFS: Prefs = {
   learnFixes: true,
   mcpCalls: false,
   mcpDictations: false,
+  hideDockIcon: false,
 };
 
 /** A history entry plus what the desktop app knows about it. */
