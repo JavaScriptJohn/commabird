@@ -153,6 +153,14 @@ jobs:
         id: unit
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib
+      - name: Verify and unpack the pinned offline cleanup engine
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        timeout-minutes: 5
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          cargo test --locked --lib -- --ignored --exact llm::tests::verify_engine_download --nocapture | tee "$RUNNER_TEMP/engine-download.log"
+          grep -q '^test result: ok\. 1 passed;' "$RUNNER_TEMP/engine-download.log"
       - name: Check X11 paste and clipboard restoration in a private display
         if: runner.os == 'Linux'
         working-directory: apps/desktop/src-tauri

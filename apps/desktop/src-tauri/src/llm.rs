@@ -125,17 +125,31 @@ pub async fn install_engine(progress: &(dyn Fn(u64) + Sync)) -> Result<(), Strin
 /// Unpacks the server and the libraries it loads (nothing else) into a
 /// temporary folder, then moves that into place, so a half-unpacked engine
 /// never looks ready.
-fn unpack(zip: &Path, dir: &Path) -> Result<(), String> {
-    let tmp = dir.with_extension("tmp");
-    let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+#[cfg(any(windows, target_os = "linux"))]
+fn unpack(archive: &Path, dir: &Path) -> Result<(), String> {
+    let tmp = dir.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&tmp).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let result = unpack_zip(archive, &tmp);
     #[cfg(target_os = "linux")]
-    if zip.to_string_lossy().ends_with(".tar.gz") {
-        return unpack_tar(zip, &tmp).and_then(|()| {
-            let _ = std::fs::remove_dir_all(dir);
-            std::fs::rename(&tmp, dir).map_err(|e| e.to_string())
-        });
+    let result = unpack_tar(archive, &tmp);
+    let installed = result.and_then(|()| {
+        let _ = std::fs::remove_dir_all(dir);
+        std::fs::rename(&tmp, dir).map_err(|e| e.to_string())
+    });
+    if installed.is_err() {
+        let _ = std::fs::remove_dir_all(&tmp);
     }
+    installed
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn unpack(_: &Path, _: &Path) -> Result<(), String> {
+    Err("Offline cleanup isn't available on this computer.".into())
+}
+
+#[cfg(windows)]
+fn unpack_zip(zip: &Path, tmp: &Path) -> Result<(), String> {
     let file = std::fs::File::open(zip).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("The engine download is damaged: {e}"))?;
     let mut found = false;
@@ -144,22 +158,23 @@ fn unpack(zip: &Path, dir: &Path) -> Result<(), String> {
         let Some(name) = f.enclosed_name().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())) else { continue };
         let lower = name.to_lowercase();
         // The server and its libraries, not the other tools in the release.
-        let library = lower.ends_with(".dll") || lower.ends_with(".dylib") || lower.ends_with(".so");
+        let library = lower.ends_with(".dll");
         let other_tool = (lower.ends_with("-impl.dll") && !lower.starts_with("llama-server")) || lower.starts_with("ggml-rpc");
         let wanted = lower == SERVER_EXE || lower.starts_with("license") || (library && !other_tool);
-        if f.is_dir() || !wanted {
+        if !f.is_file() || !wanted {
             continue;
         }
-        found |= lower == SERVER_EXE;
-        let mut out = std::fs::File::create(tmp.join(&name)).map_err(|e| e.to_string())?;
-        std::io::copy(&mut f, &mut out).map_err(|e| format!("Couldn't unpack the engine: {e}"))?;
+        // Only create plain files. Colliding names must never replace one
+        // another when flattening a release archive into a single directory.
+        let mut out = std::fs::File::create_new(tmp.join(&name)).map_err(|e| e.to_string())?;
+        let size = std::io::copy(&mut f, &mut out).map_err(|e| format!("Couldn't unpack the engine: {e}"))?;
+        if size != f.size() { return Err("The engine download is incomplete.".into()); }
+        found |= lower == SERVER_EXE && size > 0;
     }
     if !found {
-        let _ = std::fs::remove_dir_all(&tmp);
         return Err("The engine download has no server in it.".into());
     }
-    let _ = std::fs::remove_dir_all(dir);
-    std::fs::rename(&tmp, dir).map_err(|e| e.to_string())
+    Ok(())
 }
 
 /// The server and its libraries from a .tar.gz (the Linux build). Shared
@@ -182,7 +197,6 @@ fn unpack_tar(archive: &Path, tmp: &Path) -> Result<(), String> {
         entry.unpack(tmp.join(&name)).map_err(|e| format!("Couldn't unpack the engine: {e}"))?;
     }
     if !found {
-        let _ = std::fs::remove_dir_all(tmp);
         return Err("The engine download has no server in it.".into());
     }
     Ok(())
@@ -909,6 +923,37 @@ mod job {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(any(windows, target_os = "linux"))]
+    #[tokio::test]
+    #[ignore = "downloads the pinned cleanup engine into a disposable folder"]
+    async fn verify_engine_download() {
+        struct Scratch(PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+        }
+        let root = std::env::temp_dir().join(format!("engine-check-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        let scratch = Scratch(root);
+        let build = BUILD.as_ref().unwrap();
+        let archive = scratch.0.join("engine.download");
+        let dir = scratch.0.join("engine");
+        for attempt in 0..3 {
+            let result = crate::local::get_file(build.url, &archive, build.size, build.sha256, &|_| {}).await;
+            if result.is_ok() { break; }
+            if attempt == 2 { panic!("Could not verify the pinned cleanup engine"); }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        unpack(&archive, &dir).expect("could not unpack the verified engine");
+        assert!(dir.join(SERVER_EXE).metadata().unwrap().len() > 0);
+        #[cfg(windows)]
+        let (library, tool) = ("llama.dll", "llama-cli.exe");
+        #[cfg(target_os = "linux")]
+        let (library, tool) = ("libllama.so", "llama-cli");
+        assert!(dir.join(library).is_file(), "missing {library}");
+        assert!(!dir.join(tool).exists());
+        eprintln!("Checked {} archive size, SHA-256, server and library without running the engine", build.tag);
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

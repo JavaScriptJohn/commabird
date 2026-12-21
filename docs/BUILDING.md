@@ -8,6 +8,8 @@ The workflow uses disposable GitHub-hosted machines. Windows exercises a native 
 
 Jobs require no personal computers, API keys, microphone, desktop profiles or developer certificates. Test bundles disappear with their runners. Nothing is uploaded to the installer feed. The public website check reads the download and update routes without running the downloaded files.
 
+Windows and Linux also download the pinned offline cleanup engine to a disposable directory. They check its size and SHA-256 digest, unpack it with the app’s installer and confirm the server and library are present. The test never starts the downloaded server or sends it any data.
+
 The macOS replay sends 64 synthesized speech clips and 105 noise or unvoiced clips through both audio paths. No generated noise should reach recognition. A separate set of 12 sentences checks offline English recognition with cleanup off. All words, both negations and all ending marks must survive. The recorded baseline also requires correct punctuation placement on at least 11 sentences and an exact match including case on at least 10. The job prints the synthetic examples for review.
 
 ## Reproduce a check independently
