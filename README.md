@@ -7,6 +7,8 @@ Free, open-source voice typing for Windows, macOS and Linux.</p>
 
 <p align="center"><a href="https://commabird.com/#download"><strong>Download</strong></a> · <a href="#try-it-without-a-microphone">Try the demo</a> · <a href="docs/BUILDING.md">Build from source</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
+<p align="center"><a href="https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml"><img alt="Desktop checks on Windows, macOS and Linux" src="https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml/badge.svg?branch=main"></a></p>
+
 Put the cursor in a message, document or code editor. Hold your shortcut, speak, then release. CommaBird types into the field where you started. You can dictate on your own computer without an account, subscription or API key.
 
 <picture>
@@ -22,7 +24,7 @@ Put the cursor in a message, document or code editor. Hold your shortcut, speak,
 | Mac | [Disk image](https://commabird.com/download/mac) | Apple silicon, macOS 12+ |
 | Linux beta | [Debian package](https://commabird.com/download/linux) | Ubuntu 24.04+, x64, X11 |
 
-The Windows installer is unsigned and may trigger SmartScreen. The Mac app is signed by Volunteer Decks LLC. Use the [official download page](https://commabird.com/) to check the current version and publisher. Cancel if you are unsure about a file.
+The Windows installer is unsigned and may trigger SmartScreen. You can check the [Mac publisher](https://commabird.com/privacy#publisher) and [current version](https://commabird.com/#download) before installing. Cancel if you are unsure about a file.
 
 1. Choose a microphone and a shortcut. On Mac, allow Microphone and Accessibility when prompted.
 2. Choose on-device speech in **Voice & AI**. The initial model download needs a connection.

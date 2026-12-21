@@ -131,6 +131,7 @@ def mac_voices(tmp):
                "I will be there at three", "Could we move this meeting to Thursday",
                "Thank you", "Bye", "Thank you for the update"]
     for voice in ("Daniel", "Samantha"):
+        print("Generating synthetic speech with " + voice, file=sys.stderr)
         for i, phrase in enumerate(phrases):
             path = tmp / f"{voice}-{i}.wav"
             text = phrase + ("?" if i == 9 else ".")
@@ -211,6 +212,7 @@ def check(args, mode, cases, tmp):
     # Small batches also fit the Windows command line limit.
     for index in range(0, len(cases), 80):
         batch = cases[index:index + 80]
+        print(f"Checking {mode} {index + 1}–{index + len(batch)} of {len(cases)}", file=sys.stderr)
         cmd = [args.commabird.resolve(), "--commabird-replay", args.models.resolve(), mode]
         # Keep diagnostic logs separate from the installed app's log.
         env = dict(os.environ, TMPDIR=str(tmp), TEMP=str(tmp), TMP=str(tmp))
@@ -239,6 +241,14 @@ def check(args, mode, cases, tmp):
                 ok = False
             if not ok:
                 failures.append(path.name)
+                # Only generated cases can be described in a public log.
+                if args.public is None:
+                    print(json.dumps({
+                        "clip": path.name, "ms": len(read(path)) * 1000 // RATE,
+                        "pcm": hashlib.sha256(path.read_bytes()).hexdigest()[:12],
+                        **{k: row[k] for k in ("mic", "speech_ms", "loud_ms", "periodic_ms",
+                                             "verdict", "sent", "text")},
+                    }), file=sys.stderr)
     print(f"{mode:22s} {'clips':>6} {'sent':>6} {'text':>6}")
     for name, (total, sent, kept) in counts.items():
         print(f"{name:22s} {total:6d} {sent:6d} {kept:6d}")

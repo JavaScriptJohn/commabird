@@ -3,6 +3,7 @@ name: Desktop
 on:
   push:
     branches: [main]
+    tags: ['v*-source']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,6 +24,16 @@ env:
   CARGO_NET_RETRY: '4'
 
 jobs:
+  site:
+    name: Public downloads and update feed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check-site.py
+
   privacy:
     name: Public source audit
     runs-on: ubuntu-24.04
@@ -32,6 +43,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check for local profiles, recordings and publisher configuration
+        run: python3 .github/scripts/check-public.py
       - name: Check all branches, tags and the proposed tree for secrets
         shell: bash
         run: |
@@ -51,6 +64,7 @@ jobs:
           echo 'f1cc75b3cdf907ba9dad04d83950869e8fcad71a2b7b0e16ac8051e5fb295f0a  CommaBird-demo.zip' | sha256sum -c -
           unzip -q CommaBird-demo.zip
           "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check-public.py" --demo
 
   engine:
     name: Speech and text rules
@@ -120,6 +134,7 @@ jobs:
         run: cargo test --locked --lib
       - name: Exercise native editing, Chrome fields and an Electron composer
         if: runner.os == 'Windows'
+        timeout-minutes: 12
         env:
           COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP: '1'
           COMMABIRD_RUNNER: ${{ runner.environment }}
@@ -150,6 +165,7 @@ jobs:
           python3 build-support/profile-smoke.py --binary "$RUNNER_TEMP/package/usr/bin/commabird-source"
       - name: Check the Windows installer and profile isolation
         if: runner.os == 'Windows'
+        timeout-minutes: 5
         working-directory: apps/desktop/src-tauri
         shell: pwsh
         run: |
@@ -167,12 +183,21 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dv "$app" 2>&1 | grep -Fx 'Signature=adhoc'
           python3 build-support/profile-smoke.py --binary "$app/Contents/MacOS/commabird-source"
-      - name: Replay generated speech, noise and punctuation examples
+      - name: Replay generated speech and noise
         if: runner.os == 'macOS'
+        timeout-minutes: 18
+        id: speech
         working-directory: apps/desktop/src-tauri
         shell: bash
         run: |
           bin='target/debug/bundle/macos/CommaBird Source.app/Contents/MacOS/commabird-source'
           models="$RUNNER_TEMP/verified-models"
           python3 build-support/speech-replay.py --commabird "$bin" --models "$models" --fetch --mac-voices
-          python3 build-support/field-replay.py --binary "$bin" --models "$models"
+      - name: Check synthetic sentences and punctuation independently
+        if: "!cancelled() && runner.os == 'macOS' && (steps.speech.outcome == 'success' || steps.speech.outcome == 'failure')"
+        timeout-minutes: 5
+        working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          bin='target/debug/bundle/macos/CommaBird Source.app/Contents/MacOS/commabird-source'
+          python3 build-support/field-replay.py --binary "$bin" --models "$RUNNER_TEMP/verified-models"
