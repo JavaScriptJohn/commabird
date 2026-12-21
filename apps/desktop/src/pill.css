@@ -1,0 +1,151 @@
+:root {
+  font: 550 13px/1.32 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  --focus: #ffdc71;
+}
+
+/* Keep the hit target steady while a partial grows to three lines. There is
+   150px of transparent window, including room for the native shadow. */
+.stage {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 29px;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.pill {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 44px;
+  max-width: calc(100% - 24px);
+  padding: 0 16px 0 8px;
+  border-radius: 22px;
+  box-sizing: border-box;
+  color: #fffaf0;
+  background: var(--pill-bg);
+  box-shadow: var(--pill-rim), var(--pill-shadow);
+  cursor: grab;
+  overflow: hidden;
+}
+.pill:active { cursor: grabbing; }
+.out { opacity: 0; pointer-events: none; }
+.mode-recording { width: 212px; }
+.mode-recording.command { width: 252px; }
+.mode-processing { width: 164px; }
+.mode-cancelled { width: 138px; }
+.mode-done, .mode-hidden { width: 86px; }
+.mode-done { padding-right: 12px; }
+.mode-hint, .mode-error, .mode-learn {
+  height: auto;
+  min-height: 44px;
+  padding-block: 6px;
+}
+.mode-error { box-shadow: inset 0 0 0 1px #ff958b99, var(--pill-shadow); }
+.mode-learn { padding-right: 7px; }
+.row, .time, .dots, .wave { display: flex; align-items: center; }
+.row { flex: 1; min-width: 0; gap: 12px; }
+.center { gap: 6px; }
+
+.wave { flex: 1; height: 22px; justify-content: space-between; }
+.wave span {
+  width: 3px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--wave);
+  transform: scaleY(0.12);
+}
+.time {
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--honey);
+  color: var(--on-gold);
+}
+
+.dots { gap: 3px; margin-top: 6px; }
+.dots span { width: 4px; height: 4px; background: var(--gold); border-radius: 50%; }
+.check { border-radius: 50%; background: #a2e6bc; }
+.check path { fill: none; stroke: #133e2a; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.msg { gap: 8px; }
+.msg .bad {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-weight: 850;
+  color: #421409;
+  background: #ff958b;
+}
+.msg .text, .caption {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.msg .dim { color: #e4e1d4; }
+.msg b { color: #ffda81; }
+.pill-btn {
+  flex: none;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  font: 650 12.5px/1 var(--sans);
+  cursor: pointer;
+}
+.pill-btn.add { padding: 0 14px; background: var(--honey); color: var(--on-gold); }
+.pill-btn.no { width: 30px; display: grid; place-items: center; background: #fff2; color: #fff; margin-left: -4px; }
+.pill-btn.no:hover { background: #fff4; }
+.pill-btn.no path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+.caption {
+  flex: none;
+  max-width: calc(100% - 28px);
+  box-sizing: border-box;
+  padding: 6px 13px;
+  border-radius: 14px;
+  background: #25261ff5;
+  color: #fffaf0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 480;
+  text-align: center;
+  box-shadow: var(--pill-rim), 0 4px 10px #2c190f25;
+  -webkit-line-clamp: 3;
+}
+.caption.out { position: absolute; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .pill { transition: width 220ms ease-out, opacity 160ms; }
+  .caption { transition: opacity 140ms; }
+  .record-dot { animation: signal 1.6s ease-out infinite; }
+  .dots span { animation: bounce 950ms ease-in-out infinite; }
+  .dots span:nth-child(2) { animation-delay: 130ms; }
+  .dots span:nth-child(3) { animation-delay: 260ms; }
+  .check path { stroke-dasharray: 24; animation: draw 300ms ease-out; }
+}
+@keyframes signal { from { box-shadow: 0 0 0 0 #ff716180; } to { box-shadow: 0 0 0 6px #ff716100; } }
+@keyframes bounce { 50% { transform: translateY(-4px); opacity: 0.5; } }
+@keyframes draw { from { stroke-dashoffset: 24; } }
+@media (forced-colors: active) {
+  .pill, .caption, .pill-btn, .msg .bad { border: 1px solid CanvasText; }
+  .dots span, .wave span { background: CanvasText; }
+  .check path { stroke: CanvasText; }
+}

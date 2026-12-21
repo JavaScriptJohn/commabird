@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security or privacy issue in private
+    url: https://github.com/JavaScriptJohn/commabird/security/advisories/new
+    about: Use this if text went to the wrong place or data was unexpectedly shared.
+  - name: Download CommaBird
+    url: https://commabird.com/#download
+    about: Get the official Windows, Mac or Linux build.

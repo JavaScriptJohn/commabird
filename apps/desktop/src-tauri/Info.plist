@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>CommaBird Source uses your microphone for input level checks, dictation and calls you choose to record.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>When you record a call, CommaBird records this Mac's sound too, so the transcript has the other side's words.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>If you choose Apple's speech engine, CommaBird uses it to turn your speech into text on this Mac.</string>
+</dict>
+</plist>

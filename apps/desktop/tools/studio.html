@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; frame-src 'self' about:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>CommaBird · Offline preview</title>
+<style>
+  :root {
+    color-scheme: light;
+    --canvas: #f1efe8; --paper: #fcfbf8; --ribbon: #fff;
+    --ink: #2d2a24; --muted: #686455; --line: #dfdacd; --gold: #ffcc54;
+    --hover: #f6f2e8; --light: #fff8e0; --focus: #a25307;
+  }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --canvas: #101110; --paper: #1b1c1a; --ribbon: #242622;
+    --ink: #fcf7ec; --muted: #c6c4b9; --line: #40413b; --hover: #373a33;
+    --light: #323428; --focus: #ffd16b;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
+  #room { height: 100vh; display: flex; flex-direction: column; }
+  button, select {
+    line-height: 1.1; font-family: inherit; color: inherit; font-size: 13px;
+    border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; height: 34px;
+    cursor: pointer; background: var(--ribbon); font-weight: 570;
+  }
+  select { padding: 0 6px; max-width: 175px; }
+  button:hover { background: var(--hover); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #strip {
+    position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px 16px; padding: 11px clamp(12px,2vw,28px); background: var(--ribbon); border-bottom: 1px solid var(--line);
+  }
+  #strip > div { display: flex; align-items: center; gap: 6px; }
+  #strip .title { gap: 10px; }
+  .title img { width: 26px; height: 26px; }
+  [data-theme=dark] .title img { filter: invert(1); }
+  .title strong { display: block; font-size: 13px; line-height: 1.25; letter-spacing: -.02em; font-weight: 700; }
+  .title small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+  #views { display: flex; background: var(--canvas); border-radius: 11px; padding: 3px; gap: 2px; }
+  #views button { background: none; color: var(--muted); height: 30px; border: 0; }
+  #views button:hover { color: var(--ink); }
+  #views button[aria-pressed=true] { background: var(--ribbon); color: var(--ink); box-shadow: 0 1px 5px #27170018; font-weight: 680; }
+  .icon { padding: 0; width: 34px; display: grid; place-items: center; }
+  .icon svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  [data-theme=dark] .moon, [data-theme=light] .day { display: none; }
+  #preview { flex: 1; min-height: 0; overflow: auto; display: grid; }
+  #desktop {
+    width: min(100%, 1180px); height: min(100%, 848px); align-self: center; justify-self: center;
+    border-radius: 0; min-height: 560px; min-width: 760px;
+    background: var(--paper); position: relative; overflow: hidden;
+    box-shadow: 0 8px 34px #3725180a, 0 0 0 1px var(--line);
+  }
+  @media(min-width: 1240px) and (min-height: 960px) {
+    #desktop { border-radius: 20px; }
+  }
+  iframe { border: 0; display: block; color-scheme: inherit; }
+  #app { width: 100%; height: 100%; }
+  #float { position: absolute; left: calc(50% - 190px); bottom: 0; pointer-events: none; width: 380px; height: 150px; }
+  #overlays { width: min(100%, 1050px); padding: clamp(16px, 3vw, 34px); margin: auto; }
+  .gallery { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  article { background: var(--paper); border: 1px solid var(--line); border-radius: 17px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 13px 17px; min-height: 60px; }
+  h1, h2, p { margin: 0; }
+  h1 { font: 400 38px/1.1 Georgia,serif; letter-spacing: -.045em; }
+  h2 { font-size: 14px; font-weight: 650; letter-spacing: -.015em; }
+  .intro { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  p { color: var(--muted); }
+  .intro p { margin-top: 7px; max-width: 58ch; }
+  .swatch { position: relative; display: grid; place-items: center; height: 188px; background: var(--light); }
+  .swatch::before { content: ""; position:absolute; inset:0; pointer-events:none; opacity: .14; background-image: radial-gradient(var(--muted) .6px,transparent .9px); background-size: 12px 12px; }
+  .swatch iframe { position: relative; }
+  #pick { height: 100%; width: 100%; }
+  .swatch .collection { display: flex; align-items: center; gap: 28px; position: relative; }
+  figure { margin: 0; text-align: center; }
+  .logo-test { display:flex; align-items:center; justify-content:center; gap:20px; padding: 10px 16px; border-radius: 11px; }
+  .logo-test.light { background: #fff; }
+  .logo-test.dark { background: #222; }
+  .logo-test.dark img { filter: invert(1); }
+  figcaption, .row p { font-size: 12px; color: var(--muted); }
+  figcaption { margin-top: 7px; }
+  .again { position: absolute; inset: 0; margin: auto; width: fit-content; }
+  .row .reset { border: 0; background: none; color: var(--muted); padding: 0 2px; text-decoration: underline; text-underline-offset: 3px; }
+  dialog { width: min(540px, 92vw); border: 1px solid var(--line); border-radius: 18px; padding: 24px; color: inherit; background: var(--paper); }
+  dialog::backdrop { background: #0f100e77; }
+  dialog h2 { font-size: 22px; margin-bottom: 8px; letter-spacing: -0.04em; }
+  dialog p { margin: 8px 0; }
+  dialog pre { max-height: 28vh; overflow: auto; white-space: pre-wrap; font-size: 11px; }
+  dialog button { background: var(--gold); color: #372400; padding-inline: 19px; margin-top: 16px; }
+  dialog button:hover { background: #ffdf7c; }
+  summary { font-weight: 600; cursor: pointer; margin-top: 20px; }
+  @media(max-width: 880px) { .gallery { grid-template-columns: 1fr; } #overlays { max-width: 580px; } }
+  @media(max-width: 765px) { #strip { gap: 6px; padding: 9px; } #views { order: 3; } .title img { display:none; } #strip .title { margin-right:auto; } }
+  @media(max-width: 445px) { #overlays { padding: 12px; } article { min-width: 0; } .swatch iframe:not(#pick) { position:absolute; left: 50%; transform: translateX(-50%) scale(.85); } #strip .title {display: none;} #views { order:0; } .collection { gap:12px !important; } }
+  @media(forced-colors: active) { #views button[aria-pressed=true] { outline: 2px solid Highlight; } }
+</style>
+</head>
+<body>
+<div id="room">
+  <header id="strip">
+    <div class="title"><img id="mark" alt=""><div><strong>Offline preview</strong><small>Sample data · Mic off</small></div></div>
+    <nav id="views" aria-label="Preview">
+      <button data-view="app" aria-pressed="true">App</button>
+      <button data-view="setup" aria-pressed="false">Setup</button>
+      <button data-view="overlays" aria-pressed="false">Chips &amp; cards</button>
+    </nav>
+    <div>
+      <select id="platform" aria-label="Interface platform">
+        <option value="Macintosh">Mac</option>
+        <option value="Windows">Windows</option>
+        <option value="Linux">Linux</option>
+      </select>
+      <button id="theme" class="icon" title="Switch appearance" aria-label="Switch appearance">
+        <svg viewBox="0 0 20 20" aria-hidden="true" class="moon"><path d="M16.5 12A7.3 7.3 0 0 1 8 3.5 7.3 7.3 0 1 0 16.5 12Z"/></svg>
+        <svg viewBox="0 0 20 20" aria-hidden="true" class="day"><circle cx="10" cy="10" r="4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M4 4l1 1m10 10 1 1M4 16l1-1M15 5l1-1"/></svg>
+      </button>
+      <button id="reset" class="icon" title="Reset preview" aria-label="Reset preview">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 8a7 7 0 1 1 .6 6M3.5 3v5h5"/></svg>
+      </button>
+      <button id="help" class="icon" title="About this demo" aria-label="About this demo">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-9v.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="preview">
+    <section id="desktop" aria-label="Interactive app">
+      <iframe title="CommaBird desktop preview" id="app" sandbox="allow-scripts"></iframe>
+      <iframe hidden title="Dictation feedback" id="float" sandbox="allow-scripts" tabindex="-1"></iframe>
+    </section>
+    <section id="overlays" hidden>
+      <div class="intro">
+        <div><h1>Chips &amp; cards</h1><p>Pick a state to see it in context. All recording and call controls use examples.</p></div>
+        <button id="restore">Reset examples</button>
+      </div>
+      <div class="gallery">
+        <article>
+          <div class="row"><h2>Recording chip</h2><select id="chipState" aria-label="Recording chip state">
+            <option value="recording">Listening</option>
+            <option value="live">Live words</option>
+            <option value="command">Command</option>
+            <option value="processing">Processing</option>
+            <option value="done">Done</option>
+            <option value="learn">Learn a name</option>
+            <option value="hint">Tip</option>
+            <option value="error">Delivery error</option>
+            <option value="cancelled">Cancelled</option>
+          </select></div>
+          <div class="swatch"><iframe title="Dictation chip" id="chip" width="380" height="150" sandbox="allow-scripts"></iframe></div>
+        </article>
+        <article>
+          <div class="row"><h2>Call card</h2><select id="callState" aria-label="Call card state">
+            <option value="offer">Incoming call</option>
+            <option value="recording">Recording</option>
+            <option value="manual">Manual stop</option>
+            <option value="saved">Saved</option>
+            <option value="problem">Recording error</option>
+          </select></div>
+          <div class="swatch"><iframe title="Call notification" id="call" width="360" height="140" sandbox="allow-scripts"></iframe><button hidden class="again" id="callAgain">Show again</button></div>
+        </article>
+        <article>
+          <div class="row"><h2>Window picker</h2><select id="pickState" aria-label="Window picker state">
+            <option value="ignore">Ignore an app</option>
+            <option value="already">Already ignored</option>
+          </select></div>
+          <div class="swatch"><iframe title="Window picker" id="pick" sandbox="allow-scripts"></iframe><button hidden class="again" id="pickAgain">Show again</button></div>
+        </article>
+        <article>
+          <div class="row"><h2>App &amp; menu icons</h2><p>Actual sizes</p></div>
+          <div class="swatch"><div class="collection">
+            <figure><img src="" alt="Golden chick with a comma wing" id="bird" width="96" height="96"><figcaption>96 px</figcaption></figure>
+            <figure><div class="logo-test light"></div><div class="logo-test dark"></div><figcaption>16, 20 &amp; 32 px</figcaption></figure>
+          </div></div>
+        </article>
+      </div>
+    </section>
+  </main>
+</div>
+<dialog id="about" aria-labelledby="help-title">
+  <h2 id="help-title">Try CommaBird offline</h2>
+  <p>Choose <b>Try a sample</b> on Home, then <b>Finish sample</b>. Use the eye button in History to compare the original and finished wording. The speech, text cleanup, answers and recordings are prepared examples.</p>
+  <p><b>Setup</b> opens the five-step welcome flow. <b>Chips &amp; cards</b> shows the small windows at their desktop sizes. Switch appearance using the sun or moon. Changing platform or restarting a view resets the examples.</p>
+  <p>This file uses no microphone, network, account or real clipboard. Copy actions display the text inside the demo. Everything resets on reload. Use sample text only.</p>
+  <details><summary>Software &amp; font credits</summary><pre id="credits" tabindex="0"></pre></details>
+  <button id="dismiss">Done</button>
+</dialog>
+<noscript>Enable JavaScript in your browser to run this offline demo.</noscript>
+<script>
+'use strict';
+const data = /* PREVIEW_DATA */;
+const byId = id => document.getElementById(id);
+const platform = byId('platform');
+platform.value = /Windows/.test(navigator.userAgent) ? 'Windows' : /Linux/.test(navigator.userAgent) ? 'Linux' : 'Macintosh';
+const expand = t => t.replace(/@@resource-(\d+)@@/g, (_,n) => data.objects[Number(n)]);
+const views = new Set(['app', 'setup', 'overlays']);
+const initial = location.hash.slice(1);
+let current = views.has(initial) ? initial : 'app';
+let removed, last = 'idle';
+byId('credits').textContent = data.notices;
+byId('bird').src = data.bird;
+byId('mark').src = data.tray;
+for (const test of document.querySelectorAll('.logo-test')) {
+  for(const width of [16,20,32]) {
+    const img = new Image(width, width);
+    img.alt = '';
+    img.src = data.tray;
+    test.appendChild(img);
+  }
+}
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  byId('theme').title = byId('theme').ariaLabel = theme==='dark' ? 'Use light mode' : 'Use dark mode';
+  document.querySelectorAll('iframe').forEach(f => {
+    f.style.colorScheme = theme;
+    f.contentWindow?.postMessage({theme}, '*');
+  });
+}
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+byId('theme').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+// Code inside a sandbox can only notify this window about the prepared UI state.
+function inside() {
+  const {platform, view, theme} = window.previewOptions;
+  const style = document.querySelector('#sheet');
+  const raw = style.textContent;
+  function appearance(mode) {
+    document.documentElement.style.colorScheme = mode;
+    style.textContent = raw.replace(/\(prefers-color-scheme:\s*dark\)/g, mode === 'dark' ? '(min-width:0px)' : '(max-width:0px)');
+  }
+  appearance(theme);
+  addEventListener('message', event => {
+    if (event.source === parent && ['light','dark'].includes(event.data?.theme)) appearance(event.data.theme);
+  });
+  window.previewClipboard = {
+    async writeText(value) {
+      const dial = document.querySelector('dialog[open]') || document.body;
+      const d = document.createElement('dialog');
+      const t = document.createElement('textarea');
+      const heading = document.createElement('strong');
+      const btn = document.createElement('button');
+      heading.textContent = 'Demo clipboard';
+      const description = document.createElement('p');
+      description.textContent = 'Preview only. Your computer’s clipboard is unchanged.';
+      btn.className = 'btn primary';
+      btn.textContent = 'Done';
+      btn.onclick = () => d.close();
+      t.className = 'try';
+      t.readOnly = true;
+      t.value = String(value);
+      t.setAttribute('aria-label','Demo clipboard contents');
+      d.className = 'preview-copy';
+      d.setAttribute('aria-label','Demo clipboard');
+      d.append(heading,description,t,btn);
+      dial.appendChild(d);
+      d.addEventListener('close',()=>d.remove());
+      d.showModal();
+    }
+  };
+  if (view === 'pill') {
+    document.addEventListener('click', e => {
+      if (e.target.closest('.add')) parent.postMessage({chip:'done'},'*');
+      if (e.target.closest('.no')) parent.postMessage({chip:'cancelled'},'*');
+    });
+  }
+  if (view === 'callcard') {
+    document.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const kind = button.closest('.card')?.dataset.kind;
+      const close = button.matches('.close, .quiet') || (kind === 'offer' && !button.matches('.primary'));
+      parent.postMessage({call:close ? 'dismiss' : kind === 'offer' ? 'started' : kind},'*');
+    }, true);
+  }
+  if (view === 'picker') {
+    document.addEventListener('click', () => parent.postMessage({picker:'picked'},'*'));
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') parent.postMessage({picker:'dismiss'},'*'); });
+  }
+  if (view === 'main') {
+    const previewCall = new URLSearchParams(window.previewOptions.search).get('viewCall');
+    const selector = previewCall === 'recording' ? '.tx-drop.meeting' : previewCall === 'saved' ? '.tx-head' : '';
+    if (selector) {
+      const activate = new MutationObserver(() => {
+        const button = document.querySelector(selector);
+        if (!button || button.disabled) return;
+        activate.disconnect();
+        button.click();
+      });
+      activate.observe(document.getElementById('root'),{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+    }
+    if (/Mac/.test(platform)) document.documentElement.classList.add('mock-mac');
+    let phase = 'idle';
+    const observer = new MutationObserver(() => {
+      const dot = document.querySelector('.availability .dot');
+      const next = dot?.classList.contains('rec') ? 'recording' : dot?.classList.contains('busy') ? 'processing' : 'idle';
+      if (phase === next) return;
+      phase = next;
+      parent.postMessage({phase},'*');
+    });
+    observer.observe(document.getElementById('root'),{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+  }
+}
+function render(id, view, params = {}, hash = '') {
+  const f = byId(id);
+  const panel = data.previews[view];
+  const options = { view, platform:platform.value, search:'?'+new URLSearchParams(params), hash, theme:document.documentElement.dataset.theme };
+  const text = expand(panel.script).replace(/<\/script/ig,'<\\/script');
+  const root = view === 'main' ? 'root' : view + '-root';
+  const base = view === 'main'
+    ? '.mock-mac .titlebar:before{content:"";position:absolute;left:16px;top:12px;width:11px;height:11px;border-radius:50%;background:#ed726a;box-shadow:19px 0 #eeb447,38px 0 #5cb369}.preview-copy{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(90vw,420px);padding:24px}.preview-copy::backdrop{background:#0006}.preview-copy .btn{margin-top:14px}'
+    : 'html,body{margin:0;background:transparent;overflow:hidden}';
+  f.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><title>CommaBird</title><style id="sheet">'+expand(panel.css).replace(/<\/style/gi,'<\\/style')+'</style><style>'+base+'</style></head>'
+          + '<body><div id="'+root+'"></div><script>window.previewOptions='+JSON.stringify(options).replaceAll('<','\\u003c')+';('+inside.toString()+')();<\/script><script>'+text+'<\/script></body></html>';
+}
+function chip() {
+  const s = byId('chipState').value;
+  const examples = {
+    live: {mode:'recording',partial:'Let’s meet at three, no, four tomorrow.'},
+    command: {mode:'recording',message:'command'},
+    learn: {mode:'learn',message:'CommaBird'},
+    hint: {mode:'hint',message:'Tap your hotkey again to finish.'},
+    error: {mode:'error',message:'Couldn’t fill in the field. Your text is in History.'}
+  };
+  render('chip','pill',examples[s] || {mode:s});
+}
+function call() {
+  byId('callAgain').hidden = true;
+  byId('call').hidden = false;
+  const options = {
+    offer:{offer:'Teams'}, recording:{recording:'Teams'}, manual:{recording:'Zoom',manual:1},
+    saved:{saved:'Weekly sync'}, problem:{problem:'Allow microphone access, then try again.'}
+  };
+  render('call','callcard', options[byId('callState').value]);
+}
+function pick() {
+  byId('pickAgain').hidden = true;
+  byId('pick').hidden = false;
+  render('pick','picker',byId('pickState').value === 'already' ? {name:'Codex',already:1} : {name:'Codex'});
+}
+function hideFloat() {
+  byId('float').hidden = true;
+  byId('float').removeAttribute('srcdoc');
+  last = 'idle';
+}
+function setView(view, viewCall) {
+  current = view;
+  document.querySelectorAll('[data-view]').forEach(btn => btn.setAttribute('aria-pressed', btn.dataset.view === view ? 'true' : 'false'));
+  const gallery = view === 'overlays';
+  byId('overlays').hidden = !gallery;
+  byId('desktop').hidden = gallery;
+  window.clearTimeout(removed);
+  hideFloat();
+  if (gallery) {
+    byId('app').removeAttribute('srcdoc');
+    chip(); call(); pick();
+  } else {
+    for (const id of ['chip','call','pick']) byId(id).removeAttribute('srcdoc');
+    if (viewCall) render('app','main', {offline:1, viewCall}, '#transcribe');
+    else render('app','main', view === 'setup' ? {onboarding:1,offline:1} : {offline:1});
+  }
+  byId('preview').scrollTo(0,0);
+}
+window.addEventListener('message', event => {
+  if (current === 'overlays') {
+    const {call:card, chip:mode, picker} = event.data || {};
+    if (event.source === byId('chip').contentWindow && ['done','cancelled'].includes(mode)) {
+      byId('chipState').value = mode;
+    } else if (event.source === byId('call').contentWindow) {
+      if (card === 'started') byId('callState').value = 'recording';
+      if (card === 'dismiss') {
+        byId('call').hidden = true;
+        byId('callAgain').hidden = false;
+        byId('callAgain').focus({preventScroll:true});
+      }
+      if (['recording','saved','problem'].includes(card)) setView('app',card);
+    } else if (event.source === byId('pick').contentWindow) {
+      if (picker === 'picked') {
+        byId('pickState').value = 'already';
+        pick();
+      } else if (picker === 'dismiss') {
+        byId('pick').hidden = true;
+        byId('pickAgain').hidden = false;
+        byId('pickAgain').focus({preventScroll:true});
+      }
+    }
+    return;
+  }
+  if (event.source !== byId('app').contentWindow) return;
+  const phase = event.data?.phase;
+  if (!['recording','processing','idle'].includes(phase)) return;
+  window.clearTimeout(removed);
+  if (phase === 'idle' && last === 'idle') return;
+  const mode = phase === 'idle' ? (last === 'processing' ? 'done' : 'cancelled') : phase;
+  byId('float').hidden = false;
+  render('float','pill',{mode});
+  last = phase;
+  if (phase === 'idle') removed = window.setTimeout(hideFloat,850);
+});
+document.querySelectorAll('[data-view]').forEach(btn => btn.onclick = () => {if(current !== btn.dataset.view)setView(btn.dataset.view)});
+byId('chipState').onchange = chip;
+byId('callAgain').onclick = byId('callState').onchange = call;
+byId('pickAgain').onclick = byId('pickState').onchange = pick;
+platform.onchange = () => setView(current);
+byId('help').onclick = () => byId('about').showModal();
+byId('dismiss').onclick = () => byId('about').close();
+byId('restore').onclick = byId('reset').onclick = () => {
+  for(const id of ['chipState','callState','pickState']) byId(id).selectedIndex = 0;
+  setView(current);
+};
+setView(current);
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+:root {
+  font: 450 12.5px/1.36 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  --focus: #ffdc71;
+}
+
+/* Match the pill on any desktop. Leave a transparent 8px border around the
+   344 × 124 card. On Linux the webview may be taller than the card. */
+.card {
+  position: fixed;
+  inset: auto 8px 8px;
+  box-sizing: border-box;
+  height: 124px;
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 0 0, #efac2921, transparent 40%), var(--pill-bg);
+  color: #fffaf0;
+  box-shadow: var(--pill-rim), 0 3px 7px #120b0040;
+  cursor: grab;
+}
+.mac .card { top: 8px; bottom: auto; }
+.card.leaving { opacity: 0; pointer-events: none; }
+.card-mark { position: relative; align-self: flex-start; }
+.card-mark span {
+  position: absolute;
+  bottom: -3px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #34342b;
+}
+.card-mark .record-dot { width: 12px; height: 12px; }
+.saved { background: #a2e6bc; color: #113e28; }
+.problem { width: 18px; height: 18px; font-weight: 800; background: #ff958b; color: #432114; }
+.words { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.title {
+  font-size: 14px;
+  font-weight: 670;
+  letter-spacing: -0.015em;
+  padding-right: 21px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  color: #d8d6ca;
+  margin-top: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.buttons { display: flex; gap: 6px; margin-top: auto; }
+button {
+  font: 620 12.5px/1 var(--sans);
+  border: 0;
+  border-radius: 999px;
+  padding: 0 12px;
+  height: 31px;
+  color: #fff;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex: none;
+}
+button:disabled { opacity: 0.7; cursor: default; }
+.primary { color: var(--on-gold); background: var(--honey); }
+.primary:hover:not(:disabled) { filter: brightness(1.09); }
+.ghost { background: #fff2; }
+.quiet { padding: 0 8px; color: #d8d6ca; }
+button:not(.primary):hover { color: #fff; background: #fff3; }
+.rec { width: 8px; height: 8px; border-radius: 50%; background: #992519; }
+.close {
+  position: absolute;
+  top: 10px;
+  right: 9px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  color: #d8d6ca;
+}
+.close svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: appear 210ms ease-out; }
+  .card.leaving { animation: leave 150ms ease-in; }
+  .mac .card { --from: translateY(-10px); }
+  .record-dot { animation: live 1.5s ease-out infinite; }
+}
+@keyframes appear { from { opacity: 0; transform: var(--from, translateX(12px)); } }
+@keyframes leave { from { opacity: 1; } to { transform: var(--from, translateX(12px)); } }
+@keyframes live { 50% { box-shadow: 0 0 0 2px #34342b, 0 0 0 7px #ff716135; } }
+@media (forced-colors: active) {
+  .card, button, .problem { border: 1px solid CanvasText; }
+}

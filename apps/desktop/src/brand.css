@@ -1,0 +1,91 @@
+/* Shared by the main window and all three transparent webviews. */
+:root {
+  color-scheme: light dark;
+  --bg: #fcfbf8;
+  --rail: #f5f3ec;
+  --surface: #fff;
+  --surface-alt: #f3f1ea;
+  --ink: #28271f;
+  --muted: #666457;
+  --faint: #6c695c;
+  --line: #e5e2d7;
+  --edge: #d4cfbf;
+  --success: #226846;
+  --danger: #b33035;
+  --warn: #915000;
+  --on-ink: #fff;
+  --accent: #985009;
+  --tint: #fff2cc;
+  --tint-ink: #78400a;
+  --gold: #ffbd32;
+  --honey: linear-gradient(165deg, #ffdc71 0%, #ffc333 72%, #ffb329 100%);
+  --on-gold: #39240a;
+  --focus: #a45202;
+  --shadow: 0 1px 2px #4e361108, 0 4px 12px #4e361105;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --display: 'Instrument Serif', Georgia, serif;
+  --sans: 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --night: #24241f;
+  --record: #ff7161;
+  --pill-bg: linear-gradient(165deg, #35352c, #20211f 72%);
+  --pill-rim: inset 0 0 0 1px #ffe1a04d, inset 0 2px 0 #fff1;
+  --pill-shadow: 0 8px 22px #2c190f33, 0 2px 5px #17100024;
+  --wave: linear-gradient(#ffedab, #ffbe32);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1c1a;
+    --rail: #161715;
+    --surface: #242622;
+    --surface-alt: #2e302b;
+    --ink: #f9f6ec;
+    --muted: #c2c1b5;
+    --faint: #aeada3;
+    --line: #383b34;
+    --edge: #525348;
+    --success: #86dbad;
+    --danger: #ff958b;
+    --warn: #ffd17a;
+    --on-ink: #24241f;
+    --accent: #ffcb62;
+    --tint: #43351c;
+    --tint-ink: #ffd477;
+    --focus: #ffcc62;
+    --shadow: 0 2px 6px #0001, 0 1px 1px #0002;
+  }
+}
+
+.bird { display: block; flex: none; object-fit: contain; pointer-events: none; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 760 20px/1 var(--sans);
+  letter-spacing: -0.055em;
+}
+.voiceprint { display: inline-flex; align-items: center; justify-content: space-between; gap: 3px; }
+.voiceprint i { width: 3px; border-radius: 4px; background: var(--wave); }
+.record-dot { display: inline-block; width: 7px; height: 7px; background: var(--record); border-radius: 50%; flex: none; }
+.example-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 16px 0 8px;
+  border-radius: 24px;
+  background: var(--pill-bg);
+  box-shadow: var(--pill-rim), var(--pill-shadow);
+  color: #fffaf0;
+  font: 550 12px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.example-pill .voiceprint { margin: 0 14px 0 9px; }
+.example-pill .record-dot { margin-right: 6px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+::selection { background: #f8ad3447; }
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  .example-pill { border: 1px solid CanvasText; }
+  .voiceprint i, .record-dot { background: CanvasText; }
+}

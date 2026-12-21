@@ -1,0 +1,45 @@
+name: Report a desktop bug
+description: Report a problem with dictation, setup, calls or the desktop interface.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Use fictional examples. Keep private text, audio, logs, clipboard contents, credentials and account information out of this form.
+        If text went to the wrong destination or data left unexpectedly, [report it privately](https://github.com/JavaScriptJohn/commabird/security/advisories/new).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Desktop platform
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Browser demo
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or source commit and OS version
+      placeholder: CommaBird 0.21.1 on Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it using a made-up example?
+      description: Include the application and field type, what you did and how often it happens.
+    validations:
+      required: true
+  - type: input
+    id: engines
+    attributes:
+      label: Speech engine, language, cleanup setting and live typing
+      placeholder: Whisper base.en, English, cleanup off, live typing off
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+      description: For dictation, describe the kind of mistake. Keep real dictated words private.
+    validations:
+      required: true

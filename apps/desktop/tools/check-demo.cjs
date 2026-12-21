@@ -1,0 +1,107 @@
+// Optional local verification. Run after npm run demo. No microphone or service credentials are required.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium, webkit} = require('playwright');
+
+async function review(browserType) {
+  const executablePath = browserType === chromium ? process.env.COMMABIRD_CHROMIUM : undefined;
+  const browser = await browserType.launch({headless:true, executablePath});
+  try {
+    const page = await browser.newPage({
+      viewport: {width:960, height:739},
+      colorScheme:'light',
+      reducedMotion:'reduce',
+      offline:true,
+    });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    page.on('request', req => { if (!req.url().startsWith('file:')) errors.push(new URL(req.url()).protocol); });
+    page.setDefaultTimeout(7000);
+    const app = page.frameLocator('#app');
+    const call = page.frameLocator('#call');
+    const chip = page.frameLocator('#chip');
+    const view = name => page.locator('[data-view="' + name + '"]').click();
+    const status = mode => page.frameLocator('#float').locator('.mode-' + mode).waitFor();
+    await page.goto(pathToFileURL(path.join(__dirname,'../dist/CommaBird.html')).href);
+    await app.locator('.hero').waitFor();
+    await app.getByRole('button',{name:'Try a sample'}).click();
+    await status('recording');
+    await page.keyboard.press('Escape');
+    await status('cancelled');
+    assert.equal(await app.locator('#practice').inputValue(), '');
+    await page.locator('#theme').click();
+    for (const platform of ['Windows','Macintosh','Linux']) {
+      await page.locator('#platform').selectOption(platform);
+      await page.waitForFunction(platform => document.querySelector('#app').srcdoc.includes('"platform":"' + platform + '"'), platform);
+      await app.locator('.hero .pill-badge.ready').waitFor();
+      const top = () => app.locator('#practice').evaluate(async el => {
+        await document.fonts.ready;
+        return el.getBoundingClientRect().top;
+      });
+      const positions = [await top()];
+      await app.getByRole('button',{name:'Try a sample'}).click();
+      await status('recording');
+      positions.push(await top());
+      await app.getByRole('button',{name:'Finish sample'}).click();
+      await status('processing');
+      positions.push(await top());
+      await status('done');
+      positions.push(await top());
+      assert.ok(Math.max(...positions) - Math.min(...positions) < 2, platform + ' moved the practice field');
+      assert.equal((await app.locator('#practice').inputValue()).trim(), 'Let’s meet at four tomorrow.');
+      await app.getByRole('button',{name:'History',exact:true}).click();
+      const entry = app.locator('.entry').first();
+      await entry.hover();
+      await entry.getByRole('button',{name:'Show what you said'}).click();
+      assert.match(await entry.locator('.raw').innerText(), /three no four/);
+      await entry.getByRole('button',{name:'Copy'}).click();
+      await app.locator('.preview-copy').waitFor();
+      await app.getByRole('button',{name:'Done'}).click();
+      await app.getByRole('button',{name:'Share',exact:true}).click();
+      await app.getByText('Feed the bird',{exact:true}).waitFor();
+      await app.getByRole('button',{name:'Copy Ko-fi link'}).click();
+      await app.locator('.preview-copy').waitFor();
+      assert.equal(await app.locator('.preview-copy textarea').inputValue(), 'https://ko-fi.com/johnsz');
+      await app.getByRole('button',{name:'Done'}).click();
+      await app.getByRole('button',{name:'Copy source link'}).click();
+      await app.locator('.preview-copy').waitFor();
+      assert.equal(await app.locator('.preview-copy textarea').inputValue(), 'https://github.com/JavaScriptJohn/commabird');
+      await app.getByRole('button',{name:'Done'}).click();
+    }
+    await view('overlays');
+    await page.locator('#chipState').selectOption('learn');
+    await chip.getByRole('button',{name:'Add'}).click();
+    await chip.locator('.mode-done').waitFor();
+    await call.getByRole('button',{name:'Not now'}).click();
+    await page.locator('#callAgain').click();
+    await call.getByRole('button',{name:'Record call'}).click();
+    await call.getByRole('button',{name:'Watch it live'}).click();
+    await app.locator('.meeting.live').click();
+    await view('overlays');
+    await page.locator('#callState').selectOption('saved');
+    await call.getByRole('button',{name:'Open transcript'}).click();
+    await app.locator('.tx-row.open .tx-head').filter({hasText:'Weekly sync'}).waitFor();
+    await view('setup');
+    for (let step=1; step<=4; step++) {
+      await app.getByText('Step ' + step + ' of 5',{exact:true}).waitFor();
+      await app.locator('.setup-step .foot .primary').click();
+    }
+    await app.locator('.practice').focus();
+    const keys = await app.locator('.stage-key kbd').count() > 1 ? ['Control','Alt','KeyJ'] : ['ControlRight'];
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForTimeout(550);
+    for (const key of keys.reverse()) await page.keyboard.up(key);
+    await app.locator('.lesson-done').waitFor();
+    assert.equal((await app.locator('.practice').inputValue()).trim(), 'Hello from CommaBird.');
+    assert.deepEqual(errors, []);
+    console.log(browserType.name(), 'passed the offline preview checks.');
+  } finally {
+    await browser.close();
+  }
+}
+
+(async () => {
+  for (const browser of [chromium, webkit]) await review(browser);
+})().catch(err => {console.error(err); process.exitCode = 1;});

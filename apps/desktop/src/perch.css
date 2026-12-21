@@ -1,0 +1,99 @@
+/* Sky colors live on the card to keep the type and scene on one canvas. */
+.illustrated {
+  --sky: #fff5d9;
+  --sky-ink: #322819;
+  --sky-muted: #65533c;
+  --sun: #ffdd88;
+  --sun-halo: #fff6cf;
+  --horizon: #ffdb95;
+  --distance: #c18942;
+  --spark: #ffab23;
+  --far: #f5c58b;
+  --middle: #d3c68b;
+  --water: #fff1b9;
+  --shine: #fffef2;
+  --near: #a8ba86;
+  --bank: #d7db8b;
+  --foliage: #96bb65;
+  --thicket: #48805c;
+  --wood: #754323;
+  --bark: #bc7131;
+  --leaf: #387658;
+  --leaf-light: #8fb94f;
+  --petals: #fff8dc;
+  color: var(--sky-ink);
+  background: var(--sky);
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+}
+.perch {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 60%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 65% 75%, var(--horizon), transparent 75%), linear-gradient(170deg, var(--sun-halo), var(--sky));
+}
+.perch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--sky), transparent 45%);
+}
+.woods { position: absolute; inset: 0; width: 100%; height: 100%; }
+.perch .singer {
+  position: absolute;
+  width: 43%;
+  height: 70%;
+  left: 42.5%;
+  bottom: 14.3%;
+  object-position: center bottom;
+  filter: drop-shadow(0 4px 3px #7b3b0c26);
+}
+.perch .sun {
+  position: absolute;
+  top: 20%;
+  left: 30%;
+  width: 16%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 12px #fffbe946, 0 0 0 25px #fffbe92e;
+}
+.perch .night { display: none; }
+@media (prefers-color-scheme: dark) {
+  .illustrated {
+    --sky: #222d32;
+    --sky-ink: #fff7df;
+    --sky-muted: #cbcfd1;
+    --sun-halo: #243856;
+    --horizon: #ae7062;
+    --far: #855e63;
+    --middle: #485363;
+    --water: #67737e;
+    --shine: #ffd8ad;
+    --near: #314852;
+    --bank: #294448;
+    --foliage: #193237;
+    --thicket: #0f262c;
+    --wood: #3f2924;
+    --bark: #995528;
+    --leaf: #205048;
+    --leaf-light: #669567;
+    --petals: #ffdf96;
+    --distance: #1c323e;
+    --spark: #ffe2a0;
+  }
+  .perch .sun { background: transparent; box-shadow: inset 9px -9px #ffeda9; width: 12%; top: 16%; left: 34%; }
+  .perch .day { display: none; }
+  .perch .night { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .listening .glints path { animation: glint 1.45s ease-in-out infinite; }
+  .listening .glints path:nth-child(even) { animation-delay: -700ms; }
+}
+@keyframes glint { 50% { opacity: 0.25; } }
+@media (forced-colors: active) {
+  .perch .sun, .woods { display: none; }
+}

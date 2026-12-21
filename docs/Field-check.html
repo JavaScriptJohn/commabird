@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Dictation field check</title>
+<style>
+:root{color-scheme:light;--ink:#1c2836;--paper:#f6f5ef;--line:#d8dcd8;--dark:#174f47;--quiet:#4d6264;--green:#c0edce;--rust:#89451e;--sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.55 var(--sans);font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:960px;padding:24px clamp(16px,4vw,38px) 48px}
+nav,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:15px}
+nav{border-bottom:1px solid var(--line);padding:0 0 15px}
+.eyebrow,.tag{font:650 12px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dark)}
+.eyebrow{display:inline-flex;gap:9px;align-items:center}
+.mark{display:inline-flex;align-items:center;gap:3px;height:32px}
+.mark i{border-radius:10px;width:4px;background:var(--dark);height:8px}
+.mark i:nth-child(2){height:19px}.mark i:nth-child(3){height:29px}.mark i:nth-child(4){height:15px}
+h1,h2,p{margin:0}
+h1{font:400 clamp(39px,6vw,61px)/1.04 Georgia,serif;letter-spacing:-.045em;margin:27px 0 13px}
+h2{font-size:21px;line-height:1.24;letter-spacing:-.02em}
+p{color:var(--quiet)}
+.intro{max-width:740px;font-size:17px}
+.meta{font-size:14px;color:var(--quiet)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+select,button,input,textarea,.edit{font:inherit;border-radius:8px;color:inherit}
+button,select{border:1px solid #97a9a4;padding:9px 12px;background:#fff;cursor:pointer;font-weight:550;font-size:14px;min-height:42px}
+button:hover{background:#e5f2eb}
+button.primary{background:var(--dark);border-color:var(--dark);color:white}
+button.primary:hover{background:#0d3f38}
+button.plain{background:none;border:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+button.plain:hover{color:var(--dark);background:#e6ede8}
+:focus-visible,input:focus,textarea:focus,.edit:focus{outline:3px solid #167566;outline-offset:3px}
+.bar{align-items:end;flex-wrap:wrap;gap:12px;margin:23px 0 20px}
+.bar label{font-size:13px;color:var(--quiet);font-weight:600;display:grid;gap:5px;min-width:145px;flex:auto}
+.bar select{font-size:15px;color:var(--ink);font-weight:450;max-width:100%}
+#counter{color:var(--dark);font-weight:650;font-size:14px;padding:10px 3px}
+.progress{height:5px;width:100%;display:flex;gap:6px;margin-bottom:22px}
+.progress span{border-radius:6px;background:#d6dedb;flex:1}
+.progress span.done{background:#197262}
+article{background:white;border:1px solid var(--line);margin-top:16px;border-radius:15px;padding:clamp(16px,3vw,25px)}
+article header{display:flex;align-items:center;gap:11px}
+.num{display:inline-grid;place-items:center;height:30px;width:30px;background:#e0f2e7;font-size:14px;font-weight:700;color:var(--dark);border-radius:50%;flex:none}
+.prompt{margin:17px 0 13px;line-height:1.4;font:400 24px/1.28 Georgia,serif;letter-spacing:-.02em;display:block}
+.prompt:before{content:"“"}.prompt:after{content:"”"}
+input,textarea,.edit{display:block;width:100%;padding:12px;background:#fbfcfb;line-height:1.5;border:1px solid #90a29f;min-height:51px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+input{white-space:nowrap}
+.edit{min-height:74px}
+::placeholder,.edit:empty:before{color:#69777c;opacity:1}
+.edit:empty:before{content:"Dictate here";pointer-events:none}
+.row{margin-top:13px;flex-wrap:wrap;gap:9px}
+.note{font-size:14px;color:var(--quiet);max-width:540px}
+.picked{font-weight:600;color:var(--dark)}
+.warn{color:var(--rust)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+aside{padding:25px 0 8px}
+aside p{font-size:15px;margin:9px 0}
+#report{background:#e9f3ed;border-color:#afcabb;font:14px/1.65 ui-monospace,Consolas,monospace;color:#153e37;resize:none;height:auto;min-height:185px}
+#copied{font-size:14px;font-weight:600;color:var(--dark)}
+details{font-size:15px;color:var(--quiet);margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
+summary{cursor:pointer;font-weight:600;color:var(--ink)}
+details p{margin-top:9px}
+strong{color:var(--ink)}
+@media(max-width:580px){nav{gap:4px}.eyebrow{letter-spacing:.06em;font-size:11px}h1{margin-top:22px}.bar label{min-width:100%}#counter{padding:0}.prompt{font-size:22px}.note{width:100%}.intro{font-size:16px}.actions{margin-top:4px}button{font-size:14px}h2{font-size:19px}#report{font-size:13px;min-height:225px}}
+</style>
+</head>
+<body><main>
+<nav aria-label="Test controls"><span class="eyebrow"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Dictation field check</span><button class="plain" id="reset">Start over</button></nav>
+<h1>Did the words land?</h1>
+<p class="intro">Click each field, use your dictation hotkey and say the sample aloud. Let dictation finish, then choose <strong>Check</strong> before editing. If words appear elsewhere, stop and choose <strong>Wrong field</strong>.</p>
+<p class="meta" style="margin-top:10px">This page works offline and never requests microphone access. Use fictional text. Your dictation tool’s own privacy settings still apply.</p>
+<div class="bar">
+<label>Computer<select id="os"><option>Unspecified</option><option>Windows</option><option>macOS</option><option>Linux</option><option>Other</option></select></label>
+<label>Text delivery<select id="mode"><option>Unsure</option><option>On stop</option><option>Live</option><option>Typed test</option></select></label>
+<label>Cleanup<select id="cleanup"><option>Unsure</option><option>Off</option><option>Natural</option><option>Other</option></select></label>
+<div role="status" id="counter">0 of 3 checked</div>
+</div>
+<div class="progress" aria-hidden="true"><span></span><span></span><span></span></div>
+<section aria-label="Test fields" id="cases">
+<article><header><span class="num">1</span><h2>Single line</h2></header>
+<label class="prompt" id="p0" for="f0">Please review the latest build.</label><input autocomplete="off" autocapitalize="off" placeholder="Dictate here" spellcheck="false" id="f0" type="text"></article>
+<article><header><span class="num">2</span><h2>Multiline note</h2></header>
+<label class="prompt" id="p1" for="f1">Before we merge, can you check the Windows build?</label><textarea id="f1" placeholder="Dictate here" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></article>
+<article><header><span class="num">3</span><h2>Editable paragraph</h2></header>
+<div class="prompt" id="p2">Do not publish this draft.</div><div id="f2" class="edit" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-labelledby="p2" tabindex="0" spellcheck="false" autocapitalize="off"></div></article>
+</section>
+<aside><h2 id="sharing">Share only the results you see here</h2><p id="routine">Review this summary before copying. It includes fixed labels only. Nothing is sent by this page. To report a problem, add your app version and browser name yourself. Leave out logs, screenshots and personal text.</p>
+<p id="private" role="alert" class="warn" hidden>End the test and check the affected app privately. Use the project’s private security contact. Do not post this report in public. Leave out any text, screenshots, logs or recipient details.</p>
+<textarea id="report" autocomplete="off" spellcheck="false" aria-label="Results preview" readonly rows="7"></textarea>
+<div class="row"><button id="copy" class="primary">Copy summary</button><span id="copied" role="status"></span><button class="plain" id="clear">Clear all fields</button></div>
+</aside>
+<details><summary>What a result means</summary>
+<p><strong>Matched</strong> means the sample matched after trimming and collapsing spaces. The check separates case or punctuation differences from different words, missing text and exact repetition. A different wording may be reasonable. Review any change to “not” carefully.</p>
+<p><strong>Wrong field</strong> is your observation. This page cannot see outside these three boxes. Use it only with an empty, harmless document open elsewhere. Stop dictation before switching fields. No need to deliberately switch mid-sentence.</p>
+<p>This checks one browser. It does not verify a native editor, measure microphone quality or prove that text came from a particular tool. The summary omits your text, clipboard, account, audio, IP address and device identifiers. Copying replaces the clipboard contents. Closing this tab or starting over clears the page. Your browser, OS, clipboard manager and dictation tool have their own history controls.</p>
+</details>
+<noscript>Enable JavaScript to score the three fields and generate a summary.</noscript>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const selects = ["os","mode","cleanup"].map(byId);
+const options = selects.map(s => Array.from(s.options,o=>o.textContent));
+const names = ["Single line","Multiline","Editable"];
+const done = Array(3).fill("Unchecked");
+const cues = document.querySelectorAll(".progress span");
+const tidy = text => text.trim().replace(/\s+/g," ");
+const words = text => tidy(text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," "));
+function score(text,expected,index) {
+  const value = tidy(text), spoken = words(text), goal = words(expected);
+  if (!value) return "Empty";
+  if (value === expected) return "Matched";
+  if (spoken === goal) return "Case or punctuation differs";
+  if (spoken === goal+" "+goal || words(value.replaceAll(expected,expected+" ")) === goal+" "+goal) return "Sample repeated";
+  if (index===2 && !spoken.split(" ").includes("not")) return "Check the negation";
+  return "Words differ";
+}
+function draw() {
+  const labels = selects.map((s,i) => options[i][s.selectedIndex] || options[i][0]);
+  const n = done.filter(t=>t!=="Unchecked").length;
+  byId("counter").textContent = n+" of 3 checked";
+  const isPrivate = done.includes("Wrong field reported");
+  byId("private").hidden = !isPrivate;
+  byId("routine").hidden = isPrivate;
+  byId("sharing").textContent = isPrivate ? "Stop and report privately" : "Share only the results you see here";
+  byId("copy").textContent = isPrivate ? "Copy for a private report" : "Copy summary";
+  byId("report").value = [isPrivate ? "Private only - Field check v1" : "Dictation field check v1","Computer - "+labels[0],"Delivery - "+labels[1],"Cleanup - "+labels[2],...names.map((s,i)=>s+" - "+done[i])].join("\n");
+  byId("copied").textContent="";
+}
+const editors = names.map((name,i)=>{
+  const field=byId("f"+i), article=field.closest("article");
+  const prompt=byId("p"+i).textContent;
+  const row=document.createElement("div");row.className="row";
+  const result=document.createElement("span");result.className="note";result.setAttribute("role","status");
+  const actions=document.createElement("div");actions.className="actions";
+  row.append(result,actions);article.append(row);
+  function mark(status) {
+    done[i]=status;
+    const checked = status!=="Unchecked";
+    result.textContent=status==="Wrong field reported"?"Stop here. Report privately.":checked?status:"Waiting for a check";
+    result.className="note"+(checked?(status==="Matched"?" picked":" warn"):"");
+    cues[i].classList.toggle("done",checked);draw();
+  }
+  function clearField(){
+    if(i===2) field.replaceChildren(); else field.value="";
+    mark("Unchecked");
+  }
+  function button(text,fn,kind=""){
+    const b=document.createElement("button");
+    b.className=kind;b.type="button";b.textContent=text;b.setAttribute("aria-label",text+" ("+name.toLowerCase()+")");
+    b.addEventListener("click",fn);actions.append(b);
+  }
+  button("Check",()=>mark(score(i===2?field.innerText:field.value,prompt,i)),"primary");
+  button("Wrong field",()=>mark("Wrong field reported"));
+  button("Retry",()=>{clearField();field.focus()},"plain");
+  field.addEventListener("input",()=>mark("Unchecked"));
+  clearField();return clearField;
+});
+selects.forEach(s=>s.addEventListener("change",draw));
+function reset(){selects.forEach(s=>s.selectedIndex=0);editors.forEach(clear=>clear());draw()}
+function restart(){reset();byId("f0").focus()}
+byId("reset").addEventListener("click",restart);byId("clear").addEventListener("click",restart);
+byId("copy").addEventListener("click",async()=>{
+  draw();
+  try{
+    await navigator.clipboard.writeText(byId("report").value);
+    byId("copied").textContent="Summary copied.";
+  }catch{
+    byId("report").focus();byId("report").select();
+    byId("copied").textContent="Summary selected. Use Ctrl+C or Command+C.";
+  }
+});
+window.addEventListener("pagehide",reset);
+window.addEventListener("pageshow",reset);
+reset();
+</script>
+</body></html>

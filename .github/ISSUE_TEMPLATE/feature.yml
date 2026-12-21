@@ -1,0 +1,17 @@
+name: Suggest a desktop improvement
+description: Tell us what would make voice typing easier on your computer.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Tell us which desktop platform or application is involved. Use fictional examples.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How would you know the improvement worked?
+      description: Include an example of the result and anything that should stay the same.
+    validations:
+      required: true

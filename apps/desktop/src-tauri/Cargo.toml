@@ -1,0 +1,79 @@
+[package]
+name = "commabird-source"
+publish = false
+version = "0.21.1"
+description = "CommaBird: talk anywhere on your computer, get clean text at your cursor."
+authors = ["CommaBird"]
+edition = "2021"
+rust-version = "1.94"
+
+[features]
+custom-account = []
+
+[lib]
+name = "commabird_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Echo canceller for calls on speakers (WebRTC AEC3 in pure Rust, BSD-3-Clause).
+sonora = "0.3"
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.15"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart", "http2"] }
+tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
+base64 = "0.22"
+arboard = "3"
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
+parking_lot = "0.12"
+log = "0.4"
+uuid = { version = "1", features = ["v4"] }
+unicode-segmentation = "1.12"
+urlencoding = "2"
+sha2 = "0.11"
+transcribe-cpp = { version = "0.6.0", default-features = false }
+symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "aac", "isomp4", "wav", "flac", "vorbis", "ogg", "pcm", "alac", "adpcm"] }
+tauri-plugin-dialog = "2"
+# Unpacks the offline cleanup engine (llama.cpp) download.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# App icons for the ignore list.
+png = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_Controls", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_Security", "Win32_Graphics_Dwm", "Win32_Storage_FileSystem", "Win32_System_Time"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The computer's sound for call recording: the default output's monitor,
+# through PulseAudio (PipeWire answers it too, via pipewire-pulse).
+libpulse-binding = { version = "2", default-features = false }
+libpulse-simple-binding = { version = "2", default-features = false }
+# X11: watch the keyboard (XInput 2), press keys (XTEST), own the clipboard.
+x11rb = { version = "0.13", features = ["xinput", "xtest", "xkb"] }
+# The offline cleanup engine comes as a .tar.gz; it ends with CommaBird (prctl).
+tar = "0.4"
+flate2 = "1"
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The local time zone, for dates the MCP server writes.
+libc = "0.2"
+transcribe-cpp = { version = "0.6.0", default-features = false, features = ["metal"] }
+core-graphics = "0.24"
+core-foundation = "0.10"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphicsContext", "objc2-core-graphics"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSData", "NSDictionary", "NSArray", "NSEnumerator", "NSGeometry"] }
