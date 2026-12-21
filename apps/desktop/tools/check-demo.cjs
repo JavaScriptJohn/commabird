@@ -24,9 +24,16 @@ async function review(browserType) {
     const chip = page.frameLocator('#chip');
     const view = name => page.locator('[data-view="' + name + '"]').click();
     const status = mode => page.frameLocator('#float').locator('.mode-' + mode).waitFor();
+    // The preview loads fonts and several sandboxed frames on a cold start.
+    // Wait for the app's ready state and final layout before the first click.
+    const ready = async () => {
+      const badge = app.locator('.hero .pill-badge.ready');
+      await badge.waitFor({timeout: 20000});
+      await badge.evaluate(async el => { await el.ownerDocument.fonts.ready; }, undefined, {timeout: 20000});
+    };
     await page.goto(pathToFileURL(path.join(__dirname,'../dist/CommaBird.html')).href);
-    await app.locator('.hero').waitFor();
-    await app.getByRole('button',{name:'Try a sample'}).click();
+    await ready();
+    await app.getByRole('button',{name:'Try a sample'}).click({timeout: 20000});
     await status('recording');
     await page.keyboard.press('Escape');
     await status('cancelled');
@@ -35,11 +42,8 @@ async function review(browserType) {
     for (const platform of ['Windows','Macintosh','Linux']) {
       await page.locator('#platform').selectOption(platform);
       await page.waitForFunction(platform => document.querySelector('#app').srcdoc.includes('"platform":"' + platform + '"'), platform);
-      await app.locator('.hero .pill-badge.ready').waitFor();
-      const top = () => app.locator('#practice').evaluate(async el => {
-        await document.fonts.ready;
-        return el.getBoundingClientRect().top;
-      });
+      await ready();
+      const top = () => app.locator('#practice').evaluate(el => el.getBoundingClientRect().top);
       const positions = [await top()];
       await app.getByRole('button',{name:'Try a sample'}).click();
       await status('recording');
@@ -86,6 +90,7 @@ async function review(browserType) {
       } else {
         assert.equal(await dock.count(), 0, 'Dock control shown on ' + platform);
       }
+      console.log(browserType.name(), platform, 'Dock preference passed.');
     }
     await view('overlays');
     await page.locator('#chipState').selectOption('learn');

@@ -1,6 +1,6 @@
 # Credits
 
-[John Szafraniec](https://github.com/JavaScriptJohn) created CommaBird. Thanks to [nyeo34](https://github.com/nyeo34) for work on speaker audio, optional muting and draggable controls over full-screen Mac apps. Development also included assistance from Claude and Codex. The desktop code is available under the [MIT license](LICENSE).
+[John Szafraniec](https://github.com/JavaScriptJohn) created CommaBird. Thanks to [nyeo34](https://github.com/nyeo34) for work on speaker audio, optional muting, draggable controls over full-screen Mac apps and the option to hide the Mac Dock icon. Development also included assistance from Claude and Codex. The desktop code is available under the [MIT license](LICENSE).
 
 ## Interface
 

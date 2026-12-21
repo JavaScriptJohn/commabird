@@ -1416,7 +1416,7 @@ export function Settings({ go }: { go: (page: string) => void }) {
               <div className="row-item">
                 <div className="grow">
                   <div className="label">Hide the Dock icon</div>
-                  <div className="sub">On this Mac, CommaBird also leaves ⌘Tab. Click the bird in the menu bar to reopen the window.</div>
+                  <div className="sub">This also hides CommaBird from ⌘Tab on this Mac. Click the bird in the menu bar to reopen the window.</div>
                 </div>
                 <Toggle
                   label="Hide the Dock icon"
