@@ -42,26 +42,48 @@ fn browser_fields() {
 }
 
 fn check_browser(field: &str) {
+    struct Browser(std::process::Child, PathBuf);
+    impl Drop for Browser {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+            let _ = std::fs::remove_dir_all(&self.1);
+        }
+    }
     let chrome = std::env::var_os("COMMABIRD_TEST_CHROME").map(PathBuf::from)
         .expect("Set COMMABIRD_TEST_CHROME to the isolated Chrome for Testing executable");
     let root = std::env::temp_dir().join(format!("commabird-focus-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir(&root).unwrap();
     let page = root.join("test.html");
     std::fs::write(&page, format!(r#"<!doctype html>
-        {field}{field}{field}
+        <input id="start">{field}{field}
         <script>
         const [start, first, second] = document.querySelectorAll('input,textarea,div');
         start.id = 'start';
         first.id = 'first';
         second.id = 'second';
-        document.addEventListener('focusin', e => document.title = 'CommaBird-focus-' + e.target.id);
-        start.focus();
+        first.tabIndex = second.tabIndex = 0;
+        // The parser can focus an element before the new desktop window
+        // receives keys. Signal readiness only after it owns keyboard focus.
+        function ready() {{
+          if (document.readyState !== 'complete' || !document.hasFocus()) {{
+            return requestAnimationFrame(ready);
+          }}
+          start.focus();
+          requestAnimationFrame(() => {{
+            if (!document.hasFocus() || document.activeElement !== start) return ready();
+            document.addEventListener('focusin', e => document.title = 'CommaBird-focus-' + e.target.id);
+            document.title = 'CommaBird-focus-start';
+          }});
+        }}
+        requestAnimationFrame(ready);
         </script>"#)).unwrap();
-    let mut browser = Command::new(chrome)
+    let browser = Command::new(chrome)
         .args(["--no-first-run", "--no-default-browser-check", "--disable-background-networking"])
         .arg(format!("--user-data-dir={}", root.join("profile").display()))
         .arg(format!("--app=file:///{}", page.to_string_lossy().replace('\\', "/")))
         .spawn().unwrap();
+    let _browser = Browser(browser, root);
     // First exercise an actual field switch while the browser's accessibility
     // tree starts. A fresh dictation after the switch must identify the editor.
     let window = wait_for_title("CommaBird-focus-start");
@@ -83,9 +105,6 @@ fn check_browser(field: &str) {
     let moved = !target.current();
     let late = target.without_initial_field().current();
     assert!(target.nearby().is_none(), "screen context followed the wrong field");
-    let _ = browser.kill();
-    let _ = browser.wait();
-    let _ = std::fs::remove_dir_all(root);
     eprintln!("Browser field identified={identified}, early={early}, final={final_paste}, move detected={moved}");
     assert!(!late, "a late accessibility answer cannot authorize the second field");
     assert!(identified && early && final_paste && moved);

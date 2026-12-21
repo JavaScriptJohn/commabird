@@ -16,8 +16,15 @@ const html = `<!doctype html>
   composer.addEventListener('focus', report)
   composer.addEventListener('input', report)
   const search = document.getElementById('search')
-  search.addEventListener('focus', () => { document.title = 'CommaBird search' })
-  search.focus()
+  function ready() {
+    if (document.readyState !== 'complete' || !document.hasFocus()) return requestAnimationFrame(ready)
+    search.focus()
+    requestAnimationFrame(() => {
+      if (!document.hasFocus() || document.activeElement !== search) return ready()
+      document.title = 'CommaBird search'
+    })
+  }
+  requestAnimationFrame(ready)
   let n = 0
   setInterval(() => { document.getElementById('stream').textContent = 'Message ' + ++n }, 120)
 </script>`
