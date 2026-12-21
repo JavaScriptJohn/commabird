@@ -11,6 +11,7 @@ from pathlib import Path
 import os
 import re
 import subprocess
+import sys
 import tempfile
 
 CASES = [
@@ -31,6 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--models", type=Path, required=True)
+    parser.add_argument("--check", action="store_true", help="check words, punctuation and negation in CI")
     args = parser.parse_args()
     binary, models = args.binary.resolve(strict=True), args.models.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="field-check-") as folder:
@@ -47,18 +49,35 @@ def main():
         lines = replay.stdout.splitlines()
         if len(lines) != len(samples):
             raise ValueError("Unexpected number of recognition results")
+        results = []
         for (voice, path, expected), line in zip(samples, lines):
             result = json.loads(line)
             if result["file"] != str(path) or result["mic"] is not True:
                 raise ValueError("Unexpected recognition result")
             text = result["text"].strip()
-            print(json.dumps({
+            record = {
                 "voice": voice, "expected": expected, "heard": text,
                 "words_match": words(text) == words(expected),
                 "exact": text == expected,
                 "end_mark": text.endswith(expected[-1]),
+                "punctuation": re.findall(r"[^\w\s]", text) == re.findall(r"[^\w\s]", expected),
                 "kept_not": "not" in words(text) if "not" in words(expected) else None,
-            }, ensure_ascii=False))
+            }
+            print(json.dumps(record, ensure_ascii=False))
+            results.append(record)
+
+        if args.check:
+            counts = {key: sum(row[key] for row in results)
+                      for key in ("words_match", "exact", "end_mark", "punctuation")}
+            count = len(samples)
+            print(f"Generated sentences ({count} total) {counts}", file=sys.stderr)
+            # Whisper base.en can split an introductory clause into two
+            # sentences and vary initial capitalization. Track both. Never
+            # accept a dropped word, changed negation or missing end mark.
+            if (count != 12 or counts["words_match"] != count or counts["end_mark"] != count
+                    or counts["punctuation"] < count - 1 or counts["exact"] < count - 2
+                    or sum(row["kept_not"] is True for row in results) != 2):
+                raise SystemExit("Generated speech fell below the recorded desktop baseline")
 
 
 if __name__ == "__main__":

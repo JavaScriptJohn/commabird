@@ -76,6 +76,58 @@ fn a_missed_voice_still_gets_a_bare_request() {
     assert_eq!(hearing::judge_recording(Ears { detector_ms: None, ..whisper }, &[]), Verdict::Unsure);
 }
 
+#[test]
+fn a_word_can_fill_every_complete_window_of_a_short_recording() {
+    for rate in [16_000, 48_000] {
+        let hz = rate as usize;
+        let mut pcm: Vec<f32> = (0..hz * 38 / 100).map(|i| {
+            let level = if i < hz / 50 || i >= hz * 36 / 100 { 0.001 } else { 0.08 };
+            level * (std::f32::consts::TAU * 185.0 * i as f32 / rate as f32).sin()
+        }).collect();
+        // A quantized tail can be digital zero. The other edge still
+        // carries a usable estimate. A constant hum has no quiet edge.
+        for silent_tail in [false, true] {
+            if silent_tail { pcm[hz * 36 / 100..].fill(0.0); }
+            let floor = dsp::noise_floor(&pcm, rate);
+            assert!(dsp::voiced_ms(&pcm, rate, floor) >= hearing::WORD_LOUD_MS);
+            assert!(dsp::heard_talking(&pcm, rate, floor));
+        }
+        let hum = &pcm[hz / 50..hz * 35 / 100];
+        assert_eq!(dsp::voiced_ms(hum, rate, dsp::noise_floor(hum, rate)), 0);
+    }
+}
+
+#[test]
+fn repeated_decaying_taps_cannot_override_a_silent_detector() {
+    let mut pcm = vec![0.0; 3 * RATE as usize];
+    for i in 0..9 {
+        let start = 1024 + i * 5100;
+        for (j, sample) in pcm[start..].iter_mut().take(4000).enumerate() {
+            let t = j as f32;
+            *sample = 0.15 * (-t / 80.0).exp() * (std::f32::consts::TAU * 135.0 * t / RATE as f32).sin();
+        }
+    }
+    let mut cleaner = echo::MicCleaner::new(RATE);
+    let mut filtered = Vec::new();
+    for chunk in pcm.chunks(480) { filtered.extend(cleaner.push(chunk, &[])); }
+    filtered.extend(cleaner.finish());
+    let ears = Ears { loud_ms: 1400, pitch: true, detector_ms: Some(0) };
+    let normalized = dsp::wav_samples(&dsp::to_wav(&filtered, RATE));
+    assert_eq!(hearing::judge_recording(ears, &normalized), Verdict::Quiet);
+    // A genuine detector hit does not use the override at all.
+    assert_eq!(hearing::judge_recording(Ears { detector_ms: Some(900), ..ears }, &normalized), Verdict::Talk);
+}
+
+#[test]
+fn one_loud_transient_does_not_disqualify_quieter_speech_later() {
+    let mut pcm = room("white", 4.0, 0.00003, 42);
+    pcm[100..260].fill(0.85);
+    for i in 0..4 {
+        add_word(&mut pcm, 1.0 + i as f32 * 0.6, 0.4, 0.02, 165.0, i);
+    }
+    assert!(dsp::sustained_pitch(&pcm, 1500));
+}
+
 /// Kinds of room sound with nobody talking.
 fn room(kind: &str, secs: f32, level: f32, seed: u64) -> Vec<f32> {
     let n = (secs * RATE as f32) as usize;

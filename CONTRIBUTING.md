@@ -27,7 +27,9 @@ Fork the repository, make a branch from `main` and open a pull request against `
 
 For a bug fix, add a failing example first. Include a nearby case the change should leave alone. A question like “Can we meet on Friday?” and a statement like “I wonder if we can meet on Friday.” need different punctuation. Preserve names, numbers, corrections and negatives. Avoid rules specific to one sentence.
 
-Run the checks that cover your change. See the [build guide](docs/BUILDING.md) for tools and platform dependencies.
+[GitHub Actions](https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml) runs the desktop checks on pull requests. A maintainer reviews changes from forks before enabling a run. No need to own all three operating systems. Describe how someone can reproduce the change with synthetic data. Never put personal material in a commit or a test log.
+
+To reproduce a check yourself, see the [build guide](docs/BUILDING.md) for tools and platform dependencies.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund

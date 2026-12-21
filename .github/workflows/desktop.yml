@@ -99,6 +99,26 @@ jobs:
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium webkit
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node apps/desktop/tools/check-demo.cjs
 
+  browser:
+    name: Chrome fields on Windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - name: Check field identity and reject changes within one browser window
+        env:
+          COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP: '1'
+          COMMABIRD_RUNNER: ${{ runner.environment }}
+        run: node .github/scripts/windows-desktop.mjs chrome
+
   native:
     name: Desktop on ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
@@ -130,15 +150,9 @@ jobs:
       - run: rustup default stable
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Native unit tests
+        id: unit
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked --lib
-      - name: Exercise native editing, Chrome fields and an Electron composer
-        if: runner.os == 'Windows'
-        timeout-minutes: 12
-        env:
-          COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP: '1'
-          COMMABIRD_RUNNER: ${{ runner.environment }}
-        run: node .github/scripts/windows-desktop.mjs
       - name: Check X11 paste and clipboard restoration in a private display
         if: runner.os == 'Linux'
         working-directory: apps/desktop/src-tauri
@@ -174,6 +188,13 @@ jobs:
           $process = Start-Process $bundle[0].FullName -ArgumentList '/S' -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw 'Installation failed' }
           python build-support/profile-smoke.py --binary "$env:LOCALAPPDATA\CommaBird Source\commabird-source.exe"
+      - name: Exercise a Windows editor and an Electron composer
+        if: "!cancelled() && runner.os == 'Windows' && steps.unit.outcome == 'success'"
+        timeout-minutes: 10
+        env:
+          COMMABIRD_DISPOSABLE_WINDOWS_DESKTOP: '1'
+          COMMABIRD_RUNNER: ${{ runner.environment }}
+        run: node .github/scripts/windows-desktop.mjs desktop
       - name: Verify the ad hoc app signature and profile isolation
         if: runner.os == 'macOS'
         working-directory: apps/desktop/src-tauri
@@ -200,4 +221,4 @@ jobs:
         shell: bash
         run: |
           bin='target/debug/bundle/macos/CommaBird Source.app/Contents/MacOS/commabird-source'
-          python3 build-support/field-replay.py --binary "$bin" --models "$RUNNER_TEMP/verified-models"
+          python3 build-support/field-replay.py --binary "$bin" --models "$RUNNER_TEMP/verified-models" --check

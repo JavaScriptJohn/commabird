@@ -1,5 +1,15 @@
 # Build CommaBird from source
 
+## Check a change on GitHub
+
+Open a pull request against `main` and follow its **Checks** tab. The [Desktop workflow](../.github/workflows/desktop.yml) also runs on pushes to `main` and `v*-source` tags. Maintainers can rerun it from [Actions → Desktop → Run workflow](https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml). Select the intended branch and match the run’s commit to the change.
+
+The workflow uses disposable GitHub-hosted machines. Windows exercises a native editor, three Chrome field types and an Electron composer. macOS checks private pasteboards and replays synthetic speech with two voices. Linux sends a real paste to an isolated X display. Each machine builds its own test package and checks profile isolation. Chromium and WebKit also exercise the self-contained offline demo.
+
+Jobs require no personal computers, API keys, microphone, desktop profiles or developer certificates. Test bundles disappear with their runners. Nothing is uploaded to the installer feed. The public website check reads the download and update routes without running the downloaded files.
+
+## Reproduce a check independently
+
 Start at the root of your checkout or extracted source archive. Spaces in paths are fine for the browser and Mac commands. Use a Linux path without spaces for the MinGW helper. No Git checkout, GitHub runner, publishing tokens, Firebase project or Apple Developer account is required.
 
 These are independent entry points. Rust alone can run the portable tests. Node alone can build the demo. Building the desktop app needs both toolchains. First-time installs or builds can contact public registries. Offline repeats require populated caches.
@@ -103,7 +113,7 @@ Run the resulting executables only in an isolated Windows desktop. They can inte
 
 ## Optional offline interface check
 
-With Playwright and its Chromium and WebKit browsers installed, run the following after building the demo. This check opens the generated HTML locally. It simulates the three desktop interfaces, presses the practice shortcut, compares two history versions and checks the chip, call card, Share screen and simulated clipboard. It fails on browser errors or a network request. No hosted runner is used.
+With Playwright and its Chromium and WebKit browsers installed, run the following after building the demo. This check opens the generated HTML locally. It simulates the three desktop interfaces, presses the practice shortcut, compares two history versions and checks the chip, call card, Share screen and simulated clipboard. It fails on browser errors or a network request.
 
 ```sh
 node apps/desktop/tools/check-demo.cjs

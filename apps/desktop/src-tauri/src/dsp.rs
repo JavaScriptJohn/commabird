@@ -67,7 +67,8 @@ pub fn find_pause(pending: &[f32], rate: u32, min_len_s: f32, force_len_s: f32, 
 }
 
 /// The room's background level: the quietest tenth of 100 ms windows.
-/// Windows of pure digital silence (a mic warming up) don't count.
+/// Ignore digital silence. For a sub-second word, a 20 ms edge can
+/// capture background that a full window would average into the voice.
 pub fn noise_floor(s: &[f32], rate: u32) -> f32 {
     let win = (rate as usize / 10).max(1);
     let mut levels: Vec<f32> = s.chunks(win).filter(|c| c.len() == win).map(rms).filter(|l| *l > 1e-6).collect();
@@ -75,7 +76,19 @@ pub fn noise_floor(s: &[f32], rate: u32) -> f32 {
         return 0.0;
     }
     levels.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    levels[levels.len() / 10]
+    let floor = levels[levels.len() / 10];
+    // A short word can fill every complete window. If a quieter edge
+    // reveals a steady vowel, use it as the room estimate. Never infer
+    // the room level from a single sample or a digital zero.
+    if s.len() >= 2 * win && s.len() < rate as usize {
+        let edge = (rate as usize / 50).max(1);
+        let quiet = [rms(&s[..edge]), rms(&s[s.len() - edge..])].into_iter()
+            .filter(|&level| level > 1e-6).fold(floor, f32::min);
+        if voice_threshold(quiet) < floor && talk_ms(s, rate, quiet, 75) >= 75 {
+            return quiet;
+        }
+    }
+    floor
 }
 
 /// The level above which a 100 ms window counts as someone talking: just
@@ -167,7 +180,25 @@ pub fn sustained_pitch(pcm16: &[f32], loud_ms: u32) -> bool {
     let enough = loud_ms.div_ceil(8).max(200);
     let floor = noise_floor(pcm16, TARGET_RATE);
     let rule = PitchRule { min_r: 0.65, min_run: 4, min_band: 0.70 };
-    talk_ms_with(pcm16, TARGET_RATE, floor, enough, rule) >= enough
+    if talk_ms_with(pcm16, TARGET_RATE, floor, enough, rule) < enough {
+        return false;
+    }
+    // A tap through the mic filter can ring at a steady pitch. Require
+    // 100 ms of continuous energy within 20 dB of the local peak. Use
+    // overlapping seconds so one loud click cannot mask a later word.
+    let second = TARGET_RATE as usize;
+    let threshold = voice_threshold(floor);
+    (0..pcm16.len()).step_by(second / 2).any(|start| {
+        let part = &pcm16[start..(start + second).min(pcm16.len())];
+        let frames = part.chunks_exact(second / 100).map(rms);
+        let peak = frames.clone().fold(0.0_f32, f32::max);
+        let minimum = threshold.max(peak * 0.1);
+        let mut run = 0;
+        frames.into_iter().any(|level| {
+            run = if level > minimum { run + 1 } else { 0 };
+            run >= 10
+        })
+    })
 }
 
 struct PitchRule {
