@@ -166,7 +166,13 @@ impl Destination {
         let now = retry_focus(|| self.original_target(), || read_focus(window, continuing));
         #[cfg(not(windows))]
         let now = read_focus(window, continuing);
-        if !self.same_window() || !known_match(captured.as_ref(), now.as_ref()) {
+        // A Mac app can name its window but no field at the start. Its
+        // field may appear by key-up (see `Focus::admits_insert`).
+        #[cfg(target_os = "macos")]
+        let fits = captured.as_ref().zip(now.as_ref()).is_some_and(|(start, now)| start.admits_insert(now));
+        #[cfg(not(target_os = "macos"))]
+        let fits = known_match(captured.as_ref(), now.as_ref());
+        if !self.same_window() || !fits {
             crate::diag::log(if now.is_none() {
                 "paste check: could not confirm the focused field"
             } else {

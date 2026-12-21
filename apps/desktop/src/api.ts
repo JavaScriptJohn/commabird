@@ -835,7 +835,7 @@ const mock: typeof real = {
     history: location.search.includes('empty') ? [] : location.search.includes('failed')
       ? mockHistory.map(e => e.id === 'f' ? { ...e, text: '', words: 0, latencyMs: undefined, error: 'Groq didn’t answer in time. Check your connection.' } : e)
       : mockHistory,
-    version: '0.21.1',
+    version: '0.21.2',
     hotkeyError: null,
   }),
   saveSettings: async (_s, _c, prefs) => {
@@ -875,7 +875,7 @@ const mock: typeof real = {
   reviewDiagnostics: async () => ({
     report: {
       platform: PLATFORM,
-      version: '0.21.1',
+      version: '0.21.2',
       events: location.search.includes('empty') ? [] : [
         'Dictation started', 'Natural style', 'On-device cleanup selected', 'Cleanup applied',
         'Field or selection changed', 'Saved to History', 'Destination changed',

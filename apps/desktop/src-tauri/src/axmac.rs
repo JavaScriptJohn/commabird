@@ -135,6 +135,35 @@ impl Focus {
     pub fn has_field(&self) -> bool {
         self.field.is_some()
     }
+
+    /// Whether an ordinary insert meant for this starting focus may go to
+    /// `now`: see `insert_fits`.
+    pub fn admits_insert(&self, now: &Focus) -> bool {
+        insert_fits(
+            (self.window.as_ref(), self.field.as_ref()),
+            (now.window.as_ref(), now.field.as_ref()),
+            |a, b| unsafe { CFEqual(a.0, b.0) != 0 },
+        )
+    }
+}
+
+/// Whether an ordinary insert meant for the starting (window, field) may go
+/// to the current one. An Electron app names its window but no focused
+/// element until its accessibility tree is built, and CommaBird's own first
+/// screen read asks it to build one, so its field can appear by key-up.
+/// With no field known at the start, the same window is required, as the
+/// same app is for an app with no accessibility at all. A known field must
+/// stay the same field. Erasing always needs a known field (`has_field`).
+fn insert_fits<T>(start: (Option<&T>, Option<&T>), now: (Option<&T>, Option<&T>), same: impl Fn(&T, &T) -> bool) -> bool {
+    let both = |a: Option<&T>, b: Option<&T>| match (a, b) {
+        (Some(a), Some(b)) => same(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    match start {
+        (Some(window), None) => now.0.is_some_and(|now| same(window, now)),
+        (window, field) => both(window, now.0) && both(field, now.1),
+    }
 }
 
 impl PartialEq for Focus {
@@ -316,5 +345,29 @@ unsafe fn read_focused(container: Element, look_back: usize) -> Result<(String, 
             }
         }
         (None, None) => Err(Miss::wake(format!("{role} has no text or cursor"))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::insert_fits;
+
+    #[test]
+    fn a_field_that_appears_after_the_start_takes_an_insert_only_in_the_same_window() {
+        let fits = |start: (Option<i32>, Option<i32>), now: (Option<i32>, Option<i32>)| {
+            insert_fits((start.0.as_ref(), start.1.as_ref()), (now.0.as_ref(), now.1.as_ref()), |a, b| a == b)
+        };
+        // No field at the start (an Electron app before its tree is built).
+        assert!(fits((Some(1), None), (Some(1), Some(7))));
+        assert!(fits((Some(1), None), (Some(1), None)));
+        assert!(!fits((Some(1), None), (Some(2), Some(7))));
+        assert!(!fits((Some(1), None), (None, Some(7))));
+        // A field known at the start must stay that field.
+        assert!(fits((Some(1), Some(7)), (Some(1), Some(7))));
+        assert!(!fits((Some(1), Some(7)), (Some(1), Some(8))));
+        assert!(!fits((Some(1), Some(7)), (Some(1), None)));
+        assert!(!fits((Some(1), Some(7)), (Some(2), Some(7))));
+        assert!(fits((None, Some(7)), (None, Some(7))));
+        assert!(!fits((None, Some(7)), (Some(1), Some(7))));
     }
 }

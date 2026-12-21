@@ -17,6 +17,10 @@ The `v0.21.1-source` tag is the first standalone edition, based on desktop 0.21.
 
 Source builds start with screen context, live insertion, automatic call offers, recording retention and sharing disabled. You can turn features on individually. Review [data and network behavior](PRIVACY.md) before doing so.
 
+## Changes on main
+
+The desktop source is at 0.21.2. On Mac, if an Electron app only exposes its focused field after dictation starts, an ordinary insert can now finish in that same window. If the field was known at the start it still has to match. Erasing existing text still requires a known field. See the [focus checks and regression test](../apps/desktop/src-tauri/src/axmac.rs). Check [the download page](https://commabird.com/#download) for currently available installers.
+
 ## Make a local build
 
 Use the [build guide](BUILDING.md) for individual platform instructions. Dev builds do not need publishing keys or access to a hosted account project. The checkout intentionally excludes production service configuration, deployment workflows and signing credentials.

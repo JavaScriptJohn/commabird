@@ -1,7 +1,7 @@
 [package]
 name = "commabird-source"
 publish = false
-version = "0.21.1"
+version = "0.21.2"
 description = "CommaBird: talk anywhere on your computer, get clean text at your cursor."
 authors = ["CommaBird"]
 edition = "2021"
