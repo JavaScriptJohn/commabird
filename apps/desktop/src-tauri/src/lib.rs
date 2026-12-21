@@ -318,15 +318,8 @@ fn reopen_main(app: &AppHandle) {
     if let Some(core) = app.try_state::<Shared>() {
         let hidden = core.stored.lock().prefs.hide_dock_icon;
         if hidden {
-            apply_dock_icon(app, true);
+            dock::apply(app, true);
         }
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn apply_dock_icon(app: &AppHandle, hidden: bool) {
-    if let Err(e) = dock::apply(app, hidden) {
-        diag::log(&format!("dock icon: couldn't change it: {e}"));
     }
 }
 
@@ -422,7 +415,7 @@ fn save_settings(
     apply_game_mode(&app, &game_mode);
     #[cfg(target_os = "macos")]
     if let Some(hide) = dock_icon {
-        apply_dock_icon(&app, hide);
+        dock::apply(&app, hide);
     }
     let stamps_changed = old.prefs.sync_stamps != core.stored.lock().prefs.sync_stamps;
     if account::current().is_some() {
