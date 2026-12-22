@@ -56,6 +56,19 @@ async function checkFields(browser) {
     assert.equal(await publicLink.getAttribute('href'),'https://github.com/JavaScriptJohn/commabird/issues/5');
     assert.equal((await report.inputValue()).includes(text),false);
     assert.match(await report.inputValue(),/Editable - Matched/);
+    const multiline = fields.nth(1);
+    const samples = [
+      ['Before we merge can you check the Windows build?', 'Case or punctuation differs'],
+      ['Before we merge, can you check the build?', 'Words differ'],
+    ];
+    for (const [sample, label] of samples) {
+      await multiline.getByRole('textbox').fill(sample);
+      await multiline.getByRole('button',{name:/^Check/}).click();
+      assert.equal(await multiline.getByRole('status').textContent(), label);
+      const summary = await report.inputValue();
+      assert.ok(summary.split('\n').includes('Multiline - ' + label));
+      for (const [privateText] of samples) assert.equal(summary.includes(privateText),false);
+    }
     await page.locator('#mode').selectOption({label:'Typed test'});
     assert.equal(await publicLink.isVisible(),false);
     await page.locator('#mode').selectOption({label:'Live'});
