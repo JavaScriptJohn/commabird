@@ -701,7 +701,7 @@ export function Models() {
             {keyIds.length === 0 && <div className="row-item muted">Nothing to add. Your current setup doesn’t need a key.</div>}
           </div>
           <p className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>
-            Keys are stored in {OS.keyStore} on this computer and only sent to the provider they belong to.
+            CommaBird stores keys in {OS.keyStore} and sends each key to its provider when you use it.
           </p>
         </div>
       )}
@@ -1756,8 +1756,8 @@ function AccountSync() {
         <div className="grow">
           <div className="label">Sync my API keys too</div>
           <div className="sub">
-            Every computer you sign in on gets your keys, so there’s nothing to paste again. This copies keys to the configured account service. Turning this off removes them
-            from your account; each computer keeps the keys it has.
+            Your account shares provider keys with computers signed in to it. Key sync has no end-to-end encryption.
+            Turn it off to remove the account copy at the next successful sync. Each computer keeps its saved keys.
           </div>
         </div>
         <Toggle on={prefs.syncKeys} onChange={(v) => updatePrefs({ syncKeys: v })} label="Sync my API keys too" />
@@ -1865,8 +1865,7 @@ function SyncSettings() {
         </div>
         <div className="row-item">
           <div className="sub" style={{ marginTop: 0 }}>
-            Your words, snippets and per-app styles stay the same on every computer that picks this folder. API keys and history stay on this
-            computer.
+            This folder syncs your words, snippets, per-app styles and ignored apps. It excludes API keys and history.
           </div>
         </div>
       </div>

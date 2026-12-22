@@ -7,7 +7,7 @@ This describes the standalone build with its default Cargo features. Use fiction
 - **Browser demo.** The single HTML file renders prepared sample data. Its policy blocks web connections. It simulates the hotkey, microphone selection, model installation and dictation. In the packaged HTML, Copy shows a simulated clipboard. Reloading the file resets the examples. The Vite development server runs the app outside the demo sandbox, where real browser clipboard and storage APIs can be available.
 - **Native first run.** The source build creates its own profile and registers a shortcut. Starting setup requests a 1.2 MB voice detector from Hugging Face and opens a microphone level check. A missing detector can be retried after setup. Larger local speech models are selected separately. An Apple engine may need system assets and permissions.
 - **Downloads.** Download hosts and their delivery services can see normal request metadata, such as the requesting IP and file URL. Local text cleanup on supported systems uses a separate llama.cpp runtime from GitHub. If a configured local text model exists and the runtime is missing, the app can try to repair it. See [models](MODELS.md).
-- **No official services.** Official sign-in, Google Calendar integration, app updates, launch at login and diagnostic uploads are disabled or absent. There are no project-specific CI workflows in this tree.
+- **No official services.** Official sign-in, Google Calendar integration, app updates, launch at login and diagnostic uploads are disabled or absent. The [desktop checks](../.github/workflows/desktop.yml) run on GitHub-hosted machines. Changes you submit and their build logs are public. Keep personal recordings, keys and local settings out of contributions.
 
 ## During use
 
