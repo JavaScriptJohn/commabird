@@ -99,6 +99,13 @@ impl Destination {
         Self { focus: Arc::new(OnceLock::from(None)), ..self.clone() }
     }
 
+    /// Delay only the first UIA response, with the real input and focus
+    /// observers armed. Subsequent checks must still query the actual editor.
+    #[cfg(all(test, windows))]
+    pub(crate) fn slow_capture() -> Self {
+        Self::capture_with(|| std::thread::sleep(Duration::from_secs(1)))
+    }
+
     /// In the isolated browser and Electron fixtures, move to the next field
     /// before the provider answers. Check the completed decision, since a
     /// lookup that's still pending can also give a temporary negative result.

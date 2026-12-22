@@ -117,6 +117,12 @@ pub fn observe(line: &str) {
     TIMELINE.lock().observe(line);
 }
 
+// Only fixed labels may appear in a public desktop test failure.
+#[cfg(all(test, windows))]
+pub(crate) fn last_test_decision() -> Option<&'static str> {
+    TIMELINE.lock().0.back().copied()
+}
+
 pub fn selection(cfg: &crate::config::NativeConfig) {
     TIMELINE.lock().selection(cfg);
 }
