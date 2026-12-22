@@ -1,0 +1,88 @@
+name: Offline demo and tour
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/offline-demo.yml'
+      - 'apps/desktop/tools/tour/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Package and inspect the simulated demo
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OUT: ${{ github.workspace }}/dist
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build a single-file demo and check both browser engines
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run demo --workspace @commabird/desktop
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node apps/desktop/tools/check-demo.cjs
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+      - name: Inspect the exact offline archive before uploading
+        run: |
+          mkdir "$OUT" "$RUNNER_TEMP/pack"
+          cp apps/desktop/dist/CommaBird.html LICENSE docs/UI-NOTICES.txt "$RUNNER_TEMP/pack"
+          cp apps/desktop/tools/tour/demo-readme.txt "$RUNNER_TEMP/pack/README.txt"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          cd "$RUNNER_TEMP/pack"
+          touch -d "@$SOURCE_DATE_EPOCH" CommaBird.html LICENSE UI-NOTICES.txt README.txt
+          zip -Xq -9 CommaBird-demo.zip CommaBird.html LICENSE UI-NOTICES.txt README.txt
+          unzip -tq CommaBird-demo.zip
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check-public.py" --demo
+          curl -fsSL --proto '=https' --retry 3 -o "$RUNNER_TEMP/scanner.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/scanner.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/scanner.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
+          cp CommaBird-demo.zip "$OUT/"
+      - name: Capture sample-only UI and render a silent captioned tour
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node apps/desktop/tools/tour/render.cjs "$OUT"
+          cd "$OUT"
+          ffprobe -v error -show_streams -of json CommaBird-tour.mp4 | jq -e '
+            .streams | length == 1 and .[0].codec_name == "h264" and
+            .[0].width == 1920 and .[0].height == 1080 and
+            .[0].nb_frames == "900" and (.[0].duration | tonumber) == 30'
+          ffmpeg -hide_banner -loglevel error -xerror -i CommaBird-tour.mp4 \
+            -vf 'fps=1/2,scale=480:-1,tile=3x5' -frames:v 1 -q:v 2 review.jpg
+          sha256sum CommaBird-demo.zip CommaBird-tour.mp4 CommaBird-tour.vtt CommaBird-poster.webp > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Keep the public candidates and review sheet for one day
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-demo-${{ github.sha }}
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+          path: |
+            dist/CommaBird-demo.zip
+            dist/CommaBird-tour.mp4
+            dist/CommaBird-tour.vtt
+            dist/CommaBird-poster.webp
+            dist/review.jpg
+            dist/SHA256SUMS
