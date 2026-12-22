@@ -167,7 +167,19 @@ pub(super) fn spawn_typer(session: &Arc<Session>) {
 pub(super) fn insert(session: &Session, typed: &str, whole: &str, untyped: Option<&str>) -> Result<String, String> {
     use textflow::OnScreen;
     let target = &session.target;
-    let ready = || target.can_insert(!typed.is_empty());
+    let require_caret = !typed.is_empty();
+    #[cfg(windows)]
+    let require_caret = if !require_caret && !whole.is_empty() && !session.command && !session.game_chat {
+        use crate::destination::FirstPaste;
+        match target.first_paste() {
+            FirstPaste::Normal => false,
+            FirstPaste::CaretOnly => true,
+            FirstPaste::Stop => return Err("The destination changed.".into()),
+        }
+    } else {
+        require_caret
+    };
+    let ready = || target.can_insert(require_caret);
     let (add, in_app) = if typed.is_empty() {
         (whole.to_owned(), whole.to_owned())
     } else {
