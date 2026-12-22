@@ -5,7 +5,7 @@
 <p align="center"><strong>You talk. The bird types.</strong><br>
 Free, open-source voice typing for Windows, macOS and Linux.</p>
 
-<p align="center"><a href="https://commabird.com/#download"><strong>Download</strong></a> · <a href="#try-it-without-a-microphone">Try the demo</a> · <a href="docs/BUILDING.md">Build from source</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="https://commabird.com/#download"><strong>Download</strong></a> · <a href="https://commabird.com/#demo">Watch 30 seconds</a> · <a href="#try-it-without-a-microphone">Try the demo</a> · <a href="docs/BUILDING.md">Build from source</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center"><a href="https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml"><img alt="Desktop checks on Windows, macOS and Linux" src="https://github.com/JavaScriptJohn/commabird/actions/workflows/desktop.yml/badge.svg?branch=main"></a></p>
 
@@ -69,9 +69,11 @@ This repository contains the standalone desktop app. Official account services, 
 
 ## Contribute
 
-An easy first contribution is to try the [three-field exercise](docs/Field-check.html) in your browser and [report a reproducible problem](https://github.com/JavaScriptJohn/commabird/issues/new/choose). Use made-up examples. If words go to the wrong field or data leaves unexpectedly, [report it privately](SECURITY.md).
+Have three minutes? Try the [three-field exercise](https://commabird.com/test) with the desktop app. Read the fictional sentences and [share the result labels](https://github.com/JavaScriptJohn/commabird/issues/5). A clean result helps too. If words go to the wrong field or data leaves unexpectedly, stop and [report it privately](SECURITY.md).
 
-On GitHub, the exercise link opens the HTML source viewer. To try the exercise without the app, choose **Download raw file** on that page, save the file, and open it in your browser. The desktop app performs the dictation; the exercise works offline and submits nothing.
+On GitHub, the [offline exercise](docs/Field-check.html) opens in the HTML source viewer. Choose **Download raw file**, save the file and open it in your browser. The desktop app performs the dictation. The exercise works offline and submits nothing. To try just the exercise without the app, select **Typed test**.
+
+For other problems, [file a bug report](https://github.com/JavaScriptJohn/commabird/issues/new/choose) with a made-up example. New to the project? Pick a [good first issue](https://github.com/JavaScriptJohn/commabird/labels/good%20first%20issue).
 
 The [contribution guide](CONTRIBUTING.md) shows where to find the Rust engine, the React interface and tests. [MIT license](LICENSE) · [Credits and notices](CREDITS.md)
 

@@ -3,6 +3,9 @@ contact_links:
   - name: Report a security or privacy issue in private
     url: https://github.com/JavaScriptJohn/commabird/security/advisories/new
     about: Use this if text went to the wrong place or data was unexpectedly shared.
+  - name: Join the three-field desktop test
+    url: https://github.com/JavaScriptJohn/commabird/issues/5
+    about: Try three fictional sentences and share the result labels. Clean results help too.
   - name: Download CommaBird
     url: https://commabird.com/#download
     about: Get the official Windows, Mac or Linux build.
