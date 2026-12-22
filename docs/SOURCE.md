@@ -21,6 +21,12 @@ Source builds start with screen context, live insertion, automatic call offers, 
 
 The desktop source is at 0.21.2. On Mac, if an Electron app only exposes its focused field after dictation starts, an ordinary insert can now finish in that same window. If the field was known at the start it still has to match. Erasing existing text still requires a known field. See the [focus checks and regression test](../apps/desktop/src-tauri/src/axmac.rs). Check [the download page](https://commabird.com/#download) for currently available installers.
 
+## Try the preview
+
+The [offline preview](https://github.com/JavaScriptJohn/commabird/releases/latest/download/CommaBird-demo.zip) uses fictional examples. Choose **Try a sample**, then **Finish sample** and compare the wording in History. The [tour workflow](../.github/workflows/offline-demo.yml) captures this screen with networking disabled. It produces a 30-second video, WebVTT captions, a poster and a verified ZIP for review. It has no publisher credentials.
+
+To test real insertion, use a desktop build and the [three-field check](Field-check.html). The check works offline. It can copy a summary of fixed labels for the [community test](https://github.com/JavaScriptJohn/commabird/issues/5). If the paste lands in the wrong place, stop and [report privately](../SECURITY.md).
+
 ## Make a local build
 
 Use the [build guide](BUILDING.md) for individual platform instructions. Dev builds do not need publishing keys or access to a hosted account project. The checkout intentionally excludes production service configuration, deployment workflows and signing credentials.

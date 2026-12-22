@@ -4,6 +4,55 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium, webkit} = require('playwright');
 
+// This is the same self-contained exercise visitors can save from the web.
+// Never send the test text over a network, even on a failure.
+async function checkFields(browser) {
+  const page = await browser.newPage({offline:true, viewport:{width:1080,height:900}});
+  const unexpected = [];
+  page.on('request', req => {
+    if (!/^(file|data):/.test(req.url())) unexpected.push('network request');
+  });
+  page.on('pageerror', e => unexpected.push(e.name));
+  await page.goto(pathToFileURL(path.join(__dirname,'../../../docs/Field-check.html')).href);
+  const fields = page.locator('#cases article');
+  const report = page.locator('#report');
+  const publicLink = page.locator('#next a');
+  const text = 'Only this fictional input belongs in the editor';
+  for (const width of [1080, 340]) {
+    await page.setViewportSize({width,height:900});
+    assert.equal(await page.locator('body').evaluate(el => el.scrollWidth <= innerWidth),true);
+    assert.equal(await publicLink.isVisible(),false);
+    assert.equal(await page.locator('#copy').isDisabled(),true);
+    for (let i=0; i<3; ++i) {
+      const item = fields.nth(i);
+      const sentence = await item.locator('.prompt').innerText();
+      await item.getByRole('textbox').fill(i===0 ? text : sentence);
+      await item.getByRole('button',{name:/^Check/}).click();
+    }
+    assert.equal(await publicLink.isVisible(),true);
+    assert.equal(await publicLink.getAttribute('href'),'https://github.com/JavaScriptJohn/commabird/issues/5');
+    assert.equal((await report.inputValue()).includes(text),false);
+    assert.match(await report.inputValue(),/Editable - Matched/);
+    await page.locator('#mode').selectOption({label:'Typed test'});
+    assert.equal(await publicLink.isVisible(),false);
+    await page.locator('#mode').selectOption({label:'Live'});
+    await fields.first().getByRole('button',{name:/^Wrong field/}).click();
+    // A delayed edit must not undo the private-only warning.
+    await page.locator('#f0').dispatchEvent('input');
+    await page.locator('#os').selectOption({label:'Linux'});
+    assert.equal(await publicLink.isVisible(),false);
+    assert.match(await report.inputValue(),/^Private only/);
+    assert.equal(await page.locator('#private a').isVisible(),true);
+    await page.locator('#clear').click();
+    assert.equal(await page.locator('#f0').inputValue(),'');
+    assert.equal(await page.locator('#f2').textContent(),'');
+    assert.equal(await publicLink.isVisible(),false);
+    assert.equal(await page.locator('#private a').isVisible(),false);
+  }
+  assert.deepEqual(unexpected, []);
+  await page.close();
+}
+
 async function review(browserType) {
   const executablePath = browserType === chromium ? process.env.COMMABIRD_CHROMIUM : undefined;
   const browser = await browserType.launch({headless:true, executablePath});
@@ -118,7 +167,8 @@ async function review(browserType) {
     await app.locator('.lesson-done').waitFor();
     assert.equal((await app.locator('.practice').inputValue()).trim(), 'Hello from CommaBird.');
     assert.deepEqual(errors, []);
-    console.log(browserType.name(), 'passed the offline preview checks.');
+    await checkFields(browser);
+    console.log(browserType.name(), 'passed offline preview and private reporting checks.');
   } finally {
     await browser.close();
   }
