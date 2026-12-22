@@ -17,6 +17,29 @@ async function checkFields(browser) {
   const fields = page.locator('#cases article');
   const report = page.locator('#report');
   const publicLink = page.locator('#next a');
+
+  const multiline = fields.nth(1);
+  const variants = [
+    ['Before we merge can you check the Windows build?', 'Case or punctuation differs'],
+    ['Before we merge, can you check the build?', 'Words differ'],
+  ];
+  const assertNoSamples = value => {
+    for (const [sample] of variants) assert.equal(value.includes(sample), false);
+  };
+  for (const [sample, expected] of variants) {
+    await multiline.getByRole('textbox').fill(sample);
+    await multiline.getByRole('button', {name:/^Check/}).click();
+    const summary = await report.inputValue();
+    assert.ok(summary.split('\n').includes('Multiline - ' + expected), 'Expected ' + expected);
+    assertNoSamples(summary);
+  }
+  await multiline.getByRole('button', {name:/^Wrong field/}).click();
+  const privateSummary = await report.inputValue();
+  assert.match(privateSummary, /^Private only/);
+  assertNoSamples(privateSummary);
+  assert.equal(await publicLink.isVisible(), false);
+  await page.locator('#clear').click();
+
   const text = 'Only this fictional input belongs in the editor';
   for (const width of [1080, 340]) {
     await page.setViewportSize({width,height:900});
