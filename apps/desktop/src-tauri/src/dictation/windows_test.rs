@@ -234,12 +234,29 @@ fn paste_and_replace() {
     // Finish a short utterance before a cold accessibility provider answers.
     // The second box is empty and still has the same independently verified
     // native focus. A single paste must land here with no retries.
-    let slow = session_at(Destination::slow_capture());
+    let slow = session_at(Destination::slow_capture(Duration::from_secs(1)));
     first_paste(&slow, app, second, "Yes, please.");
     saved(&slow);
     assert!(slow.target.has_field());
     assert_eq!(text(second), "Yes, please.");
     assert_eq!(text(first), format!("Notes: {final_text}"));
     eprintln!("A one-second first lookup delivered exactly once to the original empty control");
+
+    // Never turn a delayed answer into permission to replace a selection.
+    unsafe { SendMessageW(second, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(3))) };
+    let selected = session_at(Destination::slow_capture(Duration::from_secs(1)));
+    assert!(delivery::insert(&selected, "", "replacement", None).is_err());
+    assert!(selected.target.has_field());
+    assert_eq!(text(second), "Yes, please.");
+    unsafe { SendMessageW(second, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0))) };
+
+    // Outlasting the original three-second watch must still stop delivery.
+    let stalled = session_at(Destination::slow_capture(Duration::from_secs(4)));
+    assert!(delivery::insert(&stalled, "", "timeout", None).is_err());
+    assert!(focused(app, second));
+    assert_eq!(text(second), "Yes, please.");
+    assert_eq!(text(first), format!("Notes: {final_text}"));
+    assert_eq!(clipboard.get_text().unwrap(), "original");
+    eprintln!("A selection and an expired initial lookup both stopped without changing either field");
     unsafe { PostMessageW(Some(app), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
 }

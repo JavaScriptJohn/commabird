@@ -4,7 +4,32 @@
 
 use std::sync::{Arc, OnceLock};
 #[cfg(windows)]
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+const FIRST_LOOKUP_LIMIT: Duration = Duration::from_secs(3);
+
+#[cfg(any(windows, test))]
+const FOCUS_RETRIES_MS: [u64; 5] = [35, 65, 100, 150, 150];
+
+#[cfg(windows)]
+#[derive(Debug, PartialEq)]
+pub(crate) enum FirstPaste {
+    Normal,
+    CaretOnly,
+    Stop,
+}
+
+#[cfg(windows)]
+impl FirstPaste {
+    fn late(focus: Option<&Focus>, control: Option<usize>) -> Self {
+        match focus {
+            Some(Focus::Element(_)) => Self::CaretOnly,
+            Some(Focus::NativeEdit(hwnd)) if control == Some(*hwnd) => Self::CaretOnly,
+            _ => Self::Stop,
+        }
+    }
+}
 
 #[cfg(target_os = "macos")]
 type Focus = crate::axmac::Focus;
@@ -31,6 +56,8 @@ pub struct Destination {
     window: Option<usize>,
     #[cfg(windows)]
     control: Option<usize>,
+    #[cfg(windows)]
+    lookup_deadline: Instant,
     // Unset while the accessibility query is still in flight. Some apps
     // (including games) expose no focused element at all.
     focus: Arc<OnceLock<Option<Focus>>>,
@@ -45,12 +72,16 @@ impl Destination {
 
     fn capture_with(_before_lookup: impl FnOnce() + Send + 'static) -> Self {
         #[cfg(windows)]
+        let lookup_deadline = Instant::now() + FIRST_LOOKUP_LIMIT;
+        #[cfg(windows)]
         let input = last_input();
         let window = foreground();
         let target = Self {
             window,
             #[cfg(windows)]
             control: window.and_then(focused_control),
+            #[cfg(windows)]
+            lookup_deadline,
             focus: Arc::new(OnceLock::new()),
         };
         #[cfg(any(windows, target_os = "macos"))]
@@ -69,6 +100,12 @@ impl Destination {
                     if start.original_target() {
                         let _ = start.focus.set(focus);
                     }
+                }
+                // A lost target must also complete the pending decision. A
+                // later return to the same window cannot restart the lookup.
+                #[cfg(windows)]
+                if start.focus.get().is_none() {
+                    let _ = start.focus.set(Some(Focus::Interrupted));
                 }
             });
         }
@@ -102,8 +139,8 @@ impl Destination {
     /// Delay only the first UIA response, with the real input and focus
     /// observers armed. Subsequent checks must still query the actual editor.
     #[cfg(all(test, windows))]
-    pub(crate) fn slow_capture() -> Self {
-        Self::capture_with(|| std::thread::sleep(Duration::from_secs(1)))
+    pub(crate) fn slow_capture(delay: Duration) -> Self {
+        Self::capture_with(move || std::thread::sleep(delay))
     }
 
     /// In the isolated browser and Electron fixtures, move to the next field
@@ -162,6 +199,37 @@ impl Destination {
     /// Check after any wait for a provider, the clipboard or held keys.
     pub fn current(&self) -> bool {
         self.can_insert(false)
+    }
+
+    /// A very short dictation can finish before the original UIA worker.
+    /// Wait outside the clipboard lock and only for that worker. This never
+    /// grants a paste by itself: can_insert still rechecks at dispatch.
+    #[cfg(windows)]
+    pub(crate) fn first_paste(&self) -> FirstPaste {
+        if self.focus.get().is_some() { return FirstPaste::Normal; }
+        let usual = Instant::now() + Duration::from_millis(FOCUS_RETRIES_MS.iter().sum());
+        loop {
+            if !self.original_target() {
+                crate::diag::log("paste check: original window or control changed");
+                return FirstPaste::Stop;
+            }
+            let now = Instant::now();
+            if now >= self.lookup_deadline {
+                crate::diag::log("paste check: initial focus unavailable");
+                return FirstPaste::Stop;
+            }
+            if let Some(focus) = self.focus.get() {
+                if now <= usual { return FirstPaste::Normal; }
+                // Extra time is only for a confirmed editor, never a
+                // window-only fallback or overwriting a new selection.
+                let decision = FirstPaste::late(focus.as_ref(), self.control);
+                if decision == FirstPaste::Stop {
+                    crate::diag::log("paste check: original focus lost or unconfirmed during lookup");
+                }
+                return decision;
+            }
+            std::thread::sleep((self.lookup_deadline - now).min(Duration::from_millis(20)));
+        }
     }
 
     /// The first paste can intentionally replace a selection. Later pieces
@@ -272,7 +340,7 @@ fn known_match<T: PartialEq>(captured: Option<&T>, current: Option<&T>) -> bool 
 /// or a selection is a definite answer, even on a later attempt.
 #[cfg(any(windows, test))]
 fn retry_focus<T>(still_valid: impl Fn() -> bool, read: impl FnMut() -> Option<T>) -> Option<T> {
-    retry_missing(&[35, 65, 100, 150, 150], still_valid, read)
+    retry_missing(&FOCUS_RETRIES_MS, still_valid, read)
 }
 
 #[cfg(any(windows, test))]
@@ -307,7 +375,7 @@ mod initial_focus {
     use super::{last_input, resolve_initial, runtime_id, Destination, Focus};
     use std::cell::Cell;
     use std::os::windows::io::AsRawHandle;
-    use std::time::{Duration, Instant};
+    use std::time::Instant;
     use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM};
     use windows::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
     use windows::Win32::UI::WindowsAndMessaging::*;
@@ -380,9 +448,8 @@ mod initial_focus {
 
     // Keep the hook thread responsive even if UIA stalls. Never leave
     // observers installed for the length of a recording or a hung query.
-    fn wait_for_lookup<T>(query: &std::thread::JoinHandle<T>) -> bool {
+    fn wait_for_lookup<T>(query: &std::thread::JoinHandle<T>, end: Instant) -> bool {
         let handle = HANDLE(query.as_raw_handle());
-        let end = Instant::now() + Duration::from_secs(3);
         loop {
             let remaining = end.saturating_duration_since(Instant::now()).as_millis() as u32;
             if remaining == 0 { return false; }
@@ -431,7 +498,7 @@ mod initial_focus {
             before_lookup();
             lookup(|| start.original_target(), || runtime_id(false))
         });
-        if !wait_for_lookup(&query) {
+        if !wait_for_lookup(&query, target.lookup_deadline) {
             return interrupted("the accessibility query timed out or could not be observed");
         }
         let (resolved, confirmed_startup) = query.join().unwrap_or((Some(Focus::Interrupted), false));
@@ -654,6 +721,20 @@ fn runtime_id(continuing: bool) -> Option<Focus> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_late_first_paste_requires_an_editor_and_a_caret_check() {
+        let edit = Focus::NativeEdit(7);
+        assert_eq!(FirstPaste::late(Some(&edit), Some(7)), FirstPaste::CaretOnly);
+        assert_eq!(FirstPaste::late(Some(&edit), None), FirstPaste::Stop);
+        assert_eq!(FirstPaste::late(Some(&edit), Some(8)), FirstPaste::Stop);
+        assert_eq!(FirstPaste::late(Some(&Focus::Element(vec![1])), None), FirstPaste::CaretOnly);
+        for answer in [None, Some(Focus::Pane(vec![1])), Some(Focus::Other(vec![1])),
+                       Some(Focus::Selection), Some(Focus::Interrupted)] {
+            assert_eq!(FirstPaste::late(answer.as_ref(), Some(7)), FirstPaste::Stop);
+        }
+    }
 
     #[cfg(windows)]
     #[test]
