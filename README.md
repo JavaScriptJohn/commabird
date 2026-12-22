@@ -71,6 +71,8 @@ This repository contains the standalone desktop app. Official account services, 
 
 An easy first contribution is to try the [three-field exercise](docs/Field-check.html) in your browser and [report a reproducible problem](https://github.com/JavaScriptJohn/commabird/issues/new/choose). Use made-up examples. If words go to the wrong field or data leaves unexpectedly, [report it privately](SECURITY.md).
 
+On GitHub, the exercise link opens the HTML source viewer. To try the exercise without the app, choose **Download raw file** on that page, save the file, and open it in your browser. The desktop app performs the dictation; the exercise works offline and submits nothing.
+
 The [contribution guide](CONTRIBUTING.md) shows where to find the Rust engine, the React interface and tests. [MIT license](LICENSE) · [Credits and notices](CREDITS.md)
 
 ## Feed the bird
