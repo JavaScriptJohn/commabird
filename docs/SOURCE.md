@@ -23,6 +23,10 @@ The [0.21.2 source release](https://github.com/JavaScriptJohn/commabird/releases
 
 On Mac, if an Electron app only exposes its focused field after dictation starts, an ordinary insert can now finish in that same window. If the field was known at the start it still has to match. Erasing existing text still requires a known field. See the [focus checks and regression test](../apps/desktop/src-tauri/src/axmac.rs).
 
+### Since the tag
+
+On Windows, a very short first dictation could finish before the editor responded. The [change on main](https://github.com/JavaScriptJohn/commabird/pull/12) gives the original lookup time to finish within its three-second limit. A late answer must identify an editor. CommaBird still checks the field before pasting. Include the short commit ID from `git rev-parse --short HEAD` in a source-build report so we can distinguish it from the tagged version.
+
 ## Try the preview
 
 The [offline preview](https://github.com/JavaScriptJohn/commabird/releases/latest/download/CommaBird-demo.zip) uses fictional examples. Choose **Try a sample**, then **Finish sample** and compare the wording in History. The [tour workflow](../.github/workflows/offline-demo.yml) captures this screen with networking disabled. It produces a 30-second video, WebVTT captions, a poster and a verified ZIP for review. It has no publisher credentials.

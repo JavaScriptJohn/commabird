@@ -69,7 +69,9 @@ This repository contains the standalone desktop app. Official account services, 
 
 ## Contribute
 
-Have three minutes? Try the [three-field exercise](https://commabird.com/test) with the desktop app, or use the [offline version](docs/Field-check.html). Read the fictional sentences and [share the result labels](https://github.com/JavaScriptJohn/commabird/issues/5). A clean result helps too. If words go to the wrong field or data leaves unexpectedly, stop and [report it privately](SECURITY.md).
+Have three minutes? Try the [three-field exercise](https://commabird.com/test) with the desktop app. Read the fictional sentences and [share the result labels](https://github.com/JavaScriptJohn/commabird/issues/5). A clean result helps too. If words go to the wrong field or data leaves unexpectedly, stop and [report it privately](SECURITY.md).
+
+On GitHub, the [offline exercise](docs/Field-check.html) opens in the HTML source viewer. Choose **Download raw file**, save the file and open it in your browser. The desktop app performs the dictation. The exercise works offline and submits nothing. To try just the exercise without the app, select **Typed test**.
 
 For other problems, [file a bug report](https://github.com/JavaScriptJohn/commabird/issues/new/choose) with a made-up example. New to the project? Pick a [good first issue](https://github.com/JavaScriptJohn/commabird/labels/good%20first%20issue).
 
