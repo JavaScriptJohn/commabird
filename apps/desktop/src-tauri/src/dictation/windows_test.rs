@@ -46,7 +46,7 @@ fn editor() -> (HWND, HWND, HWND) {
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
             if msg.message == WM_APP {
-                let _ = SetFocus(Some(b));
+                let _ = SetFocus(Some(if msg.wParam.0 == 0 { b } else { a }));
             } else if msg.message == WM_CLOSE {
                 let _ = DestroyWindow(app);
                 break;
@@ -63,6 +63,19 @@ fn editor() -> (HWND, HWND, HWND) {
 
 fn session() -> Session {
     session_at(Destination::capture())
+}
+
+fn focused(app: HWND, control: HWND) -> bool {
+    let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+    unsafe { GetForegroundWindow() == app && GetGUIThreadInfo(0, &mut info).is_ok() && info.hwndFocus == control }
+}
+
+fn first_paste(s: &Session, app: HWND, control: HWND, value: &str) {
+    let start = Instant::now();
+    if delivery::insert(s, "", value, None).is_err() {
+        panic!("First paste stopped after {:?}, same control={}, field identified={}, decision={:?}",
+            start.elapsed(), focused(app, control), s.target.has_field(), crate::diagnostics::last_test_decision());
+    }
 }
 
 fn session_at(target: Destination) -> Session {
@@ -179,8 +192,9 @@ fn paste_and_replace() {
         assert_eq!(arboard::Clipboard::new().unwrap().get_text().unwrap(), "original");
     };
 
+    wait_for("the focused first edit control", || focused(app, first));
     let single = session();
-    delivery::insert(&single, "", "Notes: ", None).unwrap();
+    first_paste(&single, app, first, "Notes: ");
     wait_for("one completed paste", || text(first) == "Notes: ");
     saved(&single);
     let set_range = |start, end| unsafe {
@@ -209,15 +223,58 @@ fn paste_and_replace() {
     // Also move immediately after key-down, before waiting for UIA.
     let just_started = session();
     unsafe { PostMessageW(Some(app), WM_APP, WPARAM(0), LPARAM(0)).unwrap() };
-    wait_for("focus in the other field", || unsafe {
-        let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
-        GetGUIThreadInfo(0, &mut info).is_ok() && info.hwndFocus == second
-    });
+    wait_for("focus in the other field", || focused(app, second));
     assert!(delivery::insert(&just_started, "", "late focus", None).is_err());
     assert!(delivery::insert(&stale, "", "wrong field", None).is_err());
     assert!(!stale.target.without_initial_field().current());
     assert_eq!(text(second), "");
     assert_eq!(text(first), format!("Notes: {final_text}"));
     assert_eq!(clipboard.get_text().unwrap(), "original");
+
+    // Finish a short utterance before a cold accessibility provider answers.
+    // The second box is empty and still has the same independently verified
+    // native focus. A single paste must land here with no retries.
+    let delayed = |secs| session_at(Destination::deferred_capture(move || {
+        std::thread::sleep(Duration::from_secs(secs));
+    }));
+    let slow = delayed(1);
+    first_paste(&slow, app, second, "Yes, please.");
+    saved(&slow);
+    assert!(slow.target.has_field());
+    assert_eq!(text(second), "Yes, please.");
+    assert_eq!(text(first), format!("Notes: {final_text}"));
+    eprintln!("A one-second first lookup delivered exactly once to the original empty control");
+
+    // Never turn a delayed answer into permission to replace a selection.
+    unsafe { SendMessageW(second, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(3))) };
+    let selected = delayed(1);
+    assert!(delivery::insert(&selected, "", "replacement", None).is_err());
+    assert!(selected.target.has_field());
+    assert_eq!(text(second), "Yes, please.");
+    unsafe { SendMessageW(second, EM_SETSEL, Some(WPARAM(0)), Some(LPARAM(0))) };
+
+    // Change controls after the ordinary retries, before the initial
+    // provider answers. Never rebind the pending paste to the first box.
+    let handles = [app, first].map(|hwnd| hwnd.0 as usize);
+    let moving = session_at(Destination::deferred_capture(move || {
+        std::thread::sleep(Duration::from_millis(700));
+        let [window, next] = handles.map(|id| HWND(id as _));
+        unsafe { PostMessageW(Some(window), WM_APP, WPARAM(1), LPARAM(0)).unwrap() };
+        wait_for("the requested focus change", || focused(window, next));
+    }));
+    assert!(delivery::insert(&moving, "", "changed field", None).is_err());
+    wait_for("focus back in the first control", || focused(app, first));
+    assert_eq!(text(second), "Yes, please.");
+    assert_eq!(text(first), format!("Notes: {final_text}"));
+    assert_eq!(clipboard.get_text().unwrap(), "original");
+
+    // Outlasting the original three-second watch must still stop delivery.
+    let stalled = delayed(4);
+    assert!(delivery::insert(&stalled, "", "timeout", None).is_err());
+    assert!(focused(app, first));
+    assert_eq!(text(second), "Yes, please.");
+    assert_eq!(text(first), format!("Notes: {final_text}"));
+    assert_eq!(clipboard.get_text().unwrap(), "original");
+    eprintln!("Selection, delayed field change and timeout kept both fields and the clipboard intact");
     unsafe { PostMessageW(Some(app), WM_CLOSE, WPARAM(0), LPARAM(0)).unwrap() };
 }
