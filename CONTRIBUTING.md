@@ -4,10 +4,11 @@ We welcome fixes, clear bug reports, better documentation and small interface im
 
 ## Test a field
 
-1. Save [Field-check.html](docs/Field-check.html) and open it locally. It has a plain input, a text area and an editable paragraph. Nothing is submitted.
-2. Dictate the three supplied sentences into their fields. Try **Before we merge, can you check the Windows build?** and **Do not publish this draft.** Check the comma, question mark and negative separately.
-3. Repeat with cleanup off, then with Natural cleanup if available. Keep your speech engine and language the same. Use the typed mode only to check the exercise itself.
-4. [Report a bug](https://github.com/JavaScriptJohn/commabird/issues/new/choose) with your version, platform, field type and repeat count. Review the summary before copying. If text reached the wrong destination, stop and use [private reporting](SECURITY.md).
+1. Open the [three-field check](https://commabird.com/test) or save [Field-check.html](docs/Field-check.html) and open it locally. The page keeps your text in the browser. The desktop app uses your chosen speech and cleanup providers.
+2. Dictate the three fictional sentences into a plain input, a text area and an editable paragraph. Choose **Check** before editing. Look for the comma and question mark in **Before we merge, can you check the Windows build?** and the word “not” in **Do not publish this draft.** If text reaches the wrong destination, stop and use [private reporting](SECURITY.md).
+3. Review the result labels before copying. Share those labels, the app version and browser in the [community test](https://github.com/JavaScriptJohn/commabird/issues/5). Use [a bug report](https://github.com/JavaScriptJohn/commabird/issues/new/choose) for a reproducible problem. Include the field type and repeat count.
+
+To compare cleanup, try one run with cleanup off and one with Natural cleanup if available. Keep the speech engine and language the same. Use typed mode only to check the exercise itself.
 
 Use fictional examples. Leave out recordings, personal dictation, clipboard contents, logs, API keys, local settings and screenshots with private text. Public issues are visible to everyone.
 

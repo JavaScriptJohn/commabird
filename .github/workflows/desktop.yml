@@ -32,7 +32,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: python3 .github/scripts/check-site.py
+      - name: Reject unsafe field page changes in offline fixtures
+        run: python3 .github/scripts/test-site.py
+      - name: Check the live exercise, tour and desktop downloads
+        run: python3 .github/scripts/check-site.py
 
   privacy:
     name: Public source audit
@@ -54,14 +57,19 @@ jobs:
           tar -xzf "$RUNNER_TEMP/scanner.tgz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact=100 --log-opts='--all' .
           "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
-      - name: Check the published offline demo
+      - name: Verify published downloads against the reviewed manifest and scan the demo
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/demo"
+          mkdir "$RUNNER_TEMP/release" "$RUNNER_TEMP/demo"
+          cd "$RUNNER_TEMP/release"
+          base=https://github.com/JavaScriptJohn/commabird/releases/download/v0.21.2-source
+          for file in SHA256SUMS CommaBird-demo.zip CommaBird-tour.mp4 CommaBird-tour.vtt CommaBird-poster.webp; do
+            curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 -o "$file" "$base/$file"
+          done
+          echo '53dfdd558ff87ba74cf35657e2428ef6391854f028fadae5efb0cef3356e026f  SHA256SUMS' | sha256sum -c -
+          sha256sum --strict -c SHA256SUMS
+          mv CommaBird-demo.zip "$RUNNER_TEMP/demo/"
           cd "$RUNNER_TEMP/demo"
-          curl -fsSL --proto '=https' --retry 3 -O \
-            https://github.com/JavaScriptJohn/commabird/releases/download/v0.21.1-source/CommaBird-demo.zip
-          echo 'f1cc75b3cdf907ba9dad04d83950869e8fcad71a2b7b0e16ac8051e5fb295f0a  CommaBird-demo.zip' | sha256sum -c -
           unzip -q CommaBird-demo.zip
           "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 .
           python3 "$GITHUB_WORKSPACE/.github/scripts/check-public.py" --demo
