@@ -41,7 +41,7 @@ The Windows installer is unsigned and may trigger SmartScreen. You can check the
 
 ## Try it without a microphone
 
-[Download the offline demo](https://github.com/JavaScriptJohn/commabird/releases/download/v0.21.1-source/CommaBird-demo.zip), extract it and open `CommaBird.html`. Select **Try a sample** and **Finish sample**. See the original self-correction in **History**, or try **Chips & cards**. The demo uses scripted examples and a simulated clipboard. It runs entirely in your browser.
+[Download the offline demo](https://github.com/JavaScriptJohn/commabird/releases/latest/download/CommaBird-demo.zip), extract it and open `CommaBird.html`. Select **Try a sample** and **Finish sample**. See the original self-correction in **History**, or try **Chips & cards**. The demo uses scripted examples and a simulated clipboard. It runs entirely in your browser.
 
 To build the demo yourself, run these commands in the repository root with Node.js 22.12+ and npm.
 

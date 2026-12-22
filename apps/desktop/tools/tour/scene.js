@@ -177,18 +177,31 @@ function screen(t) {
   const stage=t<6.65?0:t<11.95?1:t<18.05?2:3;
   if(stage===0)label(t,3.3,'01   /   Practice',['Try a','sample.'],['On Home, choose','“Try a sample”.','Your mic stays off.']);
   if(stage===1)say(t);
-  if(stage===2)label(t,11.95,'03   /   Finish',['Keep the','correction.'],['Choose “Finish sample”.','The example appears','in the practice field.']);
+  if(stage===2 && t<14.1)label(t,11.95,'03   /   Finish',['Keep the','correction.'],['Choose “Finish sample”.']);
+  if(stage===2 && t>=14.1) {
+    text('03   /   In the field',100,320,30,670,rust);
+    const rise=15*(1-blend(t,14.1,14.42));
+    text('“Let’s meet',98,467+rise,105,'display',ink,570);
+    const prefix=text('at ',100,581+rise,105,'display',ink);
+    text('four',100+prefix,581+rise,105,'italic',rust);
+    text('tomorrow.”',100,695+rise,105,'display',ink,570);
+  }
   if(stage===3)label(t,18.05,'04   /   History',['See both','versions.'],['Open History. Choose','the eye to compare the','original with the result.']);
   const screenshot=t<6.65?'ready':t<11.95?'speaking':t<18.05?'done':t<20.42?'history':'compare';
   const focus=stage===3?ui.targets.pair:ui.targets.field;
   const amount=stage===3?blend(t,20.63,21.58):blend(t,12.32,13.37)*(1-blend(t,15.8,16.7));
-  const zoom=1+(stage === 3 ? .73 : .58)*amount;
-  const left=Math.min(ui.width*(1-1/zoom),Math.max(0,focus.x-32));
-  const top=Math.min(ui.height*(1-1/zoom),Math.max(0,focus.y+focus.h/2-ui.height/(2*zoom)));
+  // Keep the whole practice field or history pair, including its edges, in
+  // frame. Use measured bounds so font or window changes don't chop a row.
+  const viewWidth=lerp(ui.width,focus.w+48,amount);
+  const zoom=ui.width/viewWidth;
+  const left=amount*(focus.x-24);
+  const top=amount*(stage===3?0:ui.targets.hero.y-18);
+  const bottom=lerp(ui.height,focus.y+focus.h+18,amount);
+  const shownH=scale*zoom*(bottom-top);
   const settle=(1-blend(t,3.18,3.88))*48;
-  c.save(); c.translate(X+settle,Y);
+  c.save(); c.translate(X+settle,Y+(panelH-shownH)/2);
   c.shadowColor='#6547233d';c.shadowBlur=54;c.shadowOffsetY=23;
-  box(0,0,panel,panelH,24,'#fff'); c.shadowColor='transparent';
+  box(0,0,panel,shownH,24,'#fff'); c.shadowColor='transparent';
   c.strokeStyle='#50300c21';c.lineWidth=2;c.stroke();
   c.clip(); c.scale(scale*zoom,scale*zoom); c.translate(-left,-top);
   c.drawImage(pictures[screenshot],0,0,ui.width,ui.height);

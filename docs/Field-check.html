@@ -3,100 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Dictation field check</title>
+<title>Did the words land? · CommaBird field check</title>
+<meta name="description" content="Try three fictional sentences with CommaBird on your desktop. Check delivery and punctuation locally, then share only the result labels if you choose.">
 <style>
-:root{color-scheme:light;--ink:#1c2836;--paper:#f6f5ef;--line:#d8dcd8;--dark:#174f47;--quiet:#4d6264;--green:#c0edce;--rust:#89451e;--sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+/* System fonts and the embedded app icon keep a downloaded copy self-contained. */
+:root {
+  color-scheme:light dark;
+  --page:#fcfbf7; --paper:white; --ink:#28271f; --muted:#625f53; --line:#dddacf;
+  --tint:#fff5d9; --accent:#904b09; --key:#ffd34e; --good:#216741; --warn:#9c361b;
+  --focus:#076ab5; --edge:#908b7a; --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+@media(prefers-color-scheme:dark) {
+  :root {
+    --page:#1b1c1a; --paper:#252723; --ink:#faf8ed; --muted:#c8c6b8; --line:#44473e;
+    --tint:#333023; --accent:#ffcf78; --good:#a6e5b6; --warn:#ffac91; --focus:#93d2ff; --edge:#868b7c;
+  }
+}
 *{box-sizing:border-box}
-body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.55 var(--sans);font-variant-numeric:tabular-nums}
-main{margin:auto;max-width:960px;padding:24px clamp(16px,4vw,38px) 48px}
-nav,.row,.bar{display:flex;align-items:center;justify-content:space-between;gap:15px}
-nav{border-bottom:1px solid var(--line);padding:0 0 15px}
-.eyebrow,.tag{font:650 12px/1.3 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--dark)}
-.eyebrow{display:inline-flex;gap:9px;align-items:center}
-.mark{display:inline-flex;align-items:center;gap:3px;height:32px}
-.mark i{border-radius:10px;width:4px;background:var(--dark);height:8px}
-.mark i:nth-child(2){height:19px}.mark i:nth-child(3){height:29px}.mark i:nth-child(4){height:15px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:1rem/1.55 var(--sans)}
+main{max-width:72rem;margin:auto;padding:0 clamp(1.15rem,5vw,3.7rem) 4rem}
+nav,.row,.bar,.brand,.actions,article header,.meter{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem}
+nav,.row,.meter{justify-content:space-between}
+nav{padding:1.1rem 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:780;font-size:1.36rem;letter-spacing:-.048em;text-decoration:none;color:var(--ink)}
 h1,h2,p{margin:0}
-h1{font:400 clamp(39px,6vw,61px)/1.04 Georgia,serif;letter-spacing:-.045em;margin:27px 0 13px}
-h2{font-size:21px;line-height:1.24;letter-spacing:-.02em}
-p{color:var(--quiet)}
-.intro{max-width:740px;font-size:17px}
-.meta{font-size:14px;color:var(--quiet)}
-fieldset{border:0;margin:0;padding:0;min-width:0}
-select,button,input,textarea,.edit{font:inherit;border-radius:8px;color:inherit}
-button,select{border:1px solid #97a9a4;padding:9px 12px;background:#fff;cursor:pointer;font-weight:550;font-size:14px;min-height:42px}
-button:hover{background:#e5f2eb}
-button.primary{background:var(--dark);border-color:var(--dark);color:white}
-button.primary:hover{background:#0d3f38}
-button.plain{background:none;border:none;font-weight:600;text-decoration:underline;text-underline-offset:3px}
-button.plain:hover{color:var(--dark);background:#e6ede8}
-:focus-visible,input:focus,textarea:focus,.edit:focus{outline:3px solid #167566;outline-offset:3px}
-.bar{align-items:end;flex-wrap:wrap;gap:12px;margin:23px 0 20px}
-.bar label{font-size:13px;color:var(--quiet);font-weight:600;display:grid;gap:5px;min-width:145px;flex:auto}
-.bar select{font-size:15px;color:var(--ink);font-weight:450;max-width:100%}
-#counter{color:var(--dark);font-weight:650;font-size:14px;padding:10px 3px}
-.progress{height:5px;width:100%;display:flex;gap:6px;margin-bottom:22px}
-.progress span{border-radius:6px;background:#d6dedb;flex:1}
-.progress span.done{background:#197262}
-article{background:white;border:1px solid var(--line);margin-top:16px;border-radius:15px;padding:clamp(16px,3vw,25px)}
-article header{display:flex;align-items:center;gap:11px}
-.num{display:inline-grid;place-items:center;height:30px;width:30px;background:#e0f2e7;font-size:14px;font-weight:700;color:var(--dark);border-radius:50%;flex:none}
-.prompt{margin:17px 0 13px;line-height:1.4;font:400 24px/1.28 Georgia,serif;letter-spacing:-.02em;display:block}
-.prompt:before{content:"“"}.prompt:after{content:"”"}
-input,textarea,.edit{display:block;width:100%;padding:12px;background:#fbfcfb;line-height:1.5;border:1px solid #90a29f;min-height:51px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
-input{white-space:nowrap}
-.edit{min-height:74px}
-::placeholder,.edit:empty:before{color:#69777c;opacity:1}
-.edit:empty:before{content:"Dictate here";pointer-events:none}
-.row{margin-top:13px;flex-wrap:wrap;gap:9px}
-.note{font-size:14px;color:var(--quiet);max-width:540px}
-.picked{font-weight:600;color:var(--dark)}
-.warn{color:var(--rust)}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-aside{padding:25px 0 8px}
-aside p{font-size:15px;margin:9px 0}
-#report{background:#e9f3ed;border-color:#afcabb;font:14px/1.65 ui-monospace,Consolas,monospace;color:#153e37;resize:none;height:auto;min-height:185px}
-#copied{font-size:14px;font-weight:600;color:var(--dark)}
-details{font-size:15px;color:var(--quiet);margin-top:24px;border-top:1px solid var(--line);padding-top:18px}
-summary{cursor:pointer;font-weight:600;color:var(--ink)}
-details p{margin-top:9px}
+h1{font:400 clamp(3.2rem,7.2vw,5.7rem)/1.05 Georgia,serif;letter-spacing:-.055em;text-wrap:balance;margin:.48rem 0 1rem}
+em,a,.eyebrow{color:var(--accent)}
+.eyebrow{margin-top:2.35rem;font-size:.84rem;font-weight:680;letter-spacing:.02em}
+h2{font-size:1.14rem;letter-spacing:-.025em;line-height:1.32}
+p,small{color:var(--muted);text-wrap:pretty}
+a{text-underline-offset:.2em}
 strong{color:var(--ink)}
-@media(max-width:580px){nav{gap:4px}.eyebrow{letter-spacing:.06em;font-size:11px}h1{margin-top:22px}.bar label{min-width:100%}#counter{padding:0}.prompt{font-size:22px}.note{width:100%}.intro{font-size:16px}.actions{margin-top:4px}button{font-size:14px}h2{font-size:19px}#report{font-size:13px;min-height:225px}}
+p a,.link{font-weight:620}
+.intro{max-width:50rem;font-size:1.06rem}
+.meta,.note,#copied,aside p,details p{font-size:.91rem}
+.meta{margin-top:.75rem}
+.bar{margin:1.8rem 0 1.45rem;align-items:end;gap:.8rem}
+.bar label{display:grid;gap:.35rem;flex:1 1 9rem;font-size:.87rem;font-weight:610}
+button,select,input,textarea,.edit{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:.72rem;background:var(--paper);max-width:100%}
+button,select{font-size:.94rem;font-weight:590;cursor:pointer;min-height:2.75rem;padding:.55rem .95rem}
+select{width:100%}
+button:hover,select:hover{background:var(--tint)}
+button.primary{background:var(--key);color:#30210e;border-color:#edb728}
+button.primary:hover{background:#ffdf83}
+button.plain{padding-inline:.25rem;text-decoration:underline;text-underline-offset:.2em;border-color:transparent;background:none;color:var(--accent)}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible,input:focus,textarea:focus,.edit:focus{outline:.2rem solid var(--focus);outline-offset:3px}
+.layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(19.5rem,1fr);gap:1.35rem;align-items:start}
+article,aside{background:var(--paper);border:1px solid var(--line);border-radius:1.25rem;padding:clamp(1.1rem,2.6vw,1.55rem)}
+article+article{margin-top:1.1rem}
+.num{display:grid;place-items:center;border-radius:50%;background:var(--tint);color:var(--accent);font-weight:700;font-size:.89rem;width:2rem;height:2rem}
+.prompt{display:block;margin:1rem 0 .82rem;font:400 clamp(1.46rem,3vw,1.87rem)/1.23 Georgia,serif;letter-spacing:-.024em}
+input,textarea,.edit{padding:.85rem .9rem;width:100%;display:block;resize:vertical;font:1rem/1.5 var(--sans)}
+.edit{min-height:5.7rem;overflow-wrap:anywhere;white-space:pre-wrap}
+.edit:empty:before{content:"Dictate here";pointer-events:none}
+.edit:empty:before,::placeholder{color:var(--muted);opacity:1}
+article .row{margin-top:.85rem}
+.note,.picked,.warn{font-weight:590}
+.note{font-size:.86rem;color:var(--muted)}
+.picked{color:var(--good)}
+.warn,.warn a{color:var(--warn)}
+.actions{gap:.5rem}
+aside{background:var(--tint)}
+.meter{font-size:.88rem;font-weight:670;color:var(--accent)}
+.progress{display:flex;gap:.25rem;width:32%}
+.progress span{height:.35rem;border-radius:1rem;flex:1;background:var(--line)}
+.progress .done{background:var(--accent)}
+aside h2{margin:.95rem 0 .55rem;font-size:1.32rem}
+#report{margin:.9rem 0 .6rem;font-size:.87rem;font-variant-numeric:tabular-nums;padding:.75rem;line-height:1.55}
+#next{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--line)}
+#copied:not(:empty){margin-top:.55rem;display:block}
+summary{cursor:pointer;font-weight:620;min-height:44px;line-height:1.5}
+details{padding:1.2rem .15rem 0}
+details p+p{margin-top:.7rem}
+@media(min-width:56rem) and (min-height:51rem){.results{position:sticky;top:1rem}}
+@media(max-width:56rem){.layout{grid-template-columns:minmax(0,1fr)}main{max-width:44rem}}
+@media(max-width:26rem){button,select{padding-inline:.65rem}.actions{gap:.35rem}.brand{font-size:1.14rem}.brand img{width:34px;height:34px}.bar label{flex-basis:100%}}
+@media(forced-colors:active){button.plain{border-color:ButtonText}.progress span{border:1px solid CanvasText}.progress .done{border-color:Highlight}}
 </style>
 </head>
-<body><main>
-<nav aria-label="Test controls"><span class="eyebrow"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>Dictation field check</span><button class="plain" id="reset">Start over</button></nav>
-<h1>Did the words land?</h1>
-<p class="intro">Click each field, use your dictation hotkey and say the sample aloud. Let dictation finish, then choose <strong>Check</strong> before editing. If words appear elsewhere, stop and choose <strong>Wrong field</strong>.</p>
-<p class="meta" style="margin-top:10px">This page works offline and never requests microphone access. Use fictional text. Your dictation tool’s own privacy settings still apply.</p>
+<body>
+<main>
+<nav aria-label="Exercise">
+  <a class="brand" href="https://commabird.com/"><img src="data:image/png;base64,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" width="42" height="42" alt="">CommaBird</a>
+  <button class="plain" id="reset" type="button">Start over</button>
+</nav>
+<p class="eyebrow">Desktop field check &nbsp;·&nbsp; About 3 minutes</p>
+<h1>Did the words <em>land?</em></h1>
+<p class="intro">Open <a href="https://commabird.com/#download">CommaBird on your computer</a>. Click a field, press your dictation shortcut and read its sentence aloud. Wait for the text, then choose <strong>Check</strong> before editing. If words land elsewhere, stop and choose <strong>Wrong field</strong>.</p>
+<p class="meta">Use only the examples below. This page never requests your microphone or sends your text. The desktop app uses your <a href="https://commabird.com/privacy">chosen providers</a>.</p>
+<noscript>Enable JavaScript to check the fields and see your summary.</noscript>
 <div class="bar">
-<label>Computer<select id="os"><option>Unspecified</option><option>Windows</option><option>macOS</option><option>Linux</option><option>Other</option></select></label>
-<label>Text delivery<select id="mode"><option>Unsure</option><option>On stop</option><option>Live</option><option>Typed test</option></select></label>
-<label>Cleanup<select id="cleanup"><option>Unsure</option><option>Off</option><option>Natural</option><option>Other</option></select></label>
-<div role="status" id="counter">0 of 3 checked</div>
+  <label for="os">Computer<select id="os"><option>Unspecified</option><option>Windows</option><option>macOS</option><option>Linux</option><option>Other</option></select></label>
+  <label for="mode">Text delivery<select id="mode"><option>Unsure</option><option>On stop</option><option>Live</option><option>Typed test</option></select></label>
+  <label for="cleanup">Cleanup<select id="cleanup"><option>Unsure</option><option>Off</option><option>Natural</option><option>Polished</option><option>Casual</option><option>Other</option></select></label>
 </div>
-<div class="progress" aria-hidden="true"><span></span><span></span><span></span></div>
-<section aria-label="Test fields" id="cases">
-<article><header><span class="num">1</span><h2>Single line</h2></header>
-<label class="prompt" id="p0" for="f0">Please review the latest build.</label><input autocomplete="off" autocapitalize="off" placeholder="Dictate here" spellcheck="false" id="f0" type="text"></article>
-<article><header><span class="num">2</span><h2>Multiline note</h2></header>
-<label class="prompt" id="p1" for="f1">Before we merge, can you check the Windows build?</label><textarea id="f1" placeholder="Dictate here" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></article>
-<article><header><span class="num">3</span><h2>Editable paragraph</h2></header>
-<div class="prompt" id="p2">Do not publish this draft.</div><div id="f2" class="edit" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-labelledby="p2" tabindex="0" spellcheck="false" autocapitalize="off"></div></article>
-</section>
-<aside><h2 id="sharing">Share only the results you see here</h2><p id="routine">Review this summary before copying. It includes fixed labels only. Nothing is sent by this page. To report a problem, add your app version and browser name yourself. Leave out logs, screenshots and personal text.</p>
-<p id="private" role="alert" class="warn" hidden>End the test and check the affected app privately. Use the project’s private security contact. Do not post this report in public. Leave out any text, screenshots, logs or recipient details.</p>
-<textarea id="report" autocomplete="off" spellcheck="false" aria-label="Results preview" readonly rows="7"></textarea>
-<div class="row"><button id="copy" class="primary">Copy summary</button><span id="copied" role="status"></span><button class="plain" id="clear">Clear all fields</button></div>
-</aside>
-<details><summary>What a result means</summary>
-<p><strong>Matched</strong> means the sample matched after trimming and collapsing spaces. The check separates case or punctuation differences from different words, missing text and exact repetition. A different wording may be reasonable. Review any change to “not” carefully.</p>
-<p><strong>Wrong field</strong> is your observation. This page cannot see outside these three boxes. Use it only with an empty, harmless document open elsewhere. Stop dictation before switching fields. No need to deliberately switch mid-sentence.</p>
-<p>This checks one browser. It does not verify a native editor, measure microphone quality or prove that text came from a particular tool. The summary omits your text, clipboard, account, audio, IP address and device identifiers. Copying replaces the clipboard contents. Closing this tab or starting over clears the page. Your browser, OS, clipboard manager and dictation tool have their own history controls.</p>
-</details>
-<noscript>Enable JavaScript to score the three fields and generate a summary.</noscript>
+<div class="layout">
+  <section aria-label="Test fields" id="cases">
+    <article>
+      <header><span class="num">1</span><h2>Single line</h2></header>
+      <label class="prompt" id="p0" for="f0">Please review the latest build.</label>
+      <input autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Dictate here" spellcheck="false" id="f0" type="text">
+    </article>
+    <article>
+      <header><span class="num">2</span><h2>Multiline note</h2></header>
+      <label class="prompt" id="p1" for="f1">Before we merge, can you check the Windows build?</label>
+      <textarea id="f1" placeholder="Dictate here" rows="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    </article>
+    <article>
+      <header><span class="num">3</span><h2>Editable paragraph</h2></header>
+      <div class="prompt" id="p2">Do not publish this draft.</div>
+      <div id="f2" class="edit" contenteditable="plaintext-only" role="textbox" spellcheck="false" autocapitalize="off" autocorrect="off" aria-multiline="true" aria-labelledby="p2" tabindex="0"></div>
+    </article>
+  </section>
+  <div class="results">
+    <aside aria-labelledby="sharing">
+      <div class="meter">
+        <span role="status" id="counter">0 of 3 checked</span>
+        <div class="progress" aria-hidden="true"><span></span><span></span><span></span></div>
+      </div>
+      <h2 id="sharing">Your results</h2>
+      <p id="routine">Only the labels below go into the summary. Review them before copying. Copying replaces your clipboard.</p>
+      <p id="private" role="alert" class="warn" tabindex="-1" hidden>Stop dictation and check the other app privately. <a href="https://github.com/JavaScriptJohn/commabird/security/advisories/new" rel="noreferrer">Report the issue privately</a>. Leave out text, recipient details, recordings, screenshots and logs.</p>
+      <textarea id="report" autocomplete="off" spellcheck="false" aria-label="Results preview" readonly rows="8"></textarea>
+      <div class="row">
+        <button id="copy" type="button" class="primary" disabled>Copy summary</button>
+        <button class="plain" type="button" id="clear">Clear fields</button>
+      </div>
+      <span id="copied" role="status"></span>
+      <p id="next" hidden><a href="https://github.com/JavaScriptJohn/commabird/issues/5" rel="noreferrer">Join the test on GitHub</a>. Paste only the reviewed summary, your app version, browser and whether the comma and question mark survived. GitHub comments are public.</p>
+    </aside>
+    <details>
+      <summary>How are results checked?</summary>
+      <p><strong>Matched</strong> allows different spacing. Other results flag missing text, repetition, wording, case or punctuation changes. Check that “not” stayed in the last sentence.</p>
+      <p>This page can’t see outside the three boxes. If text goes elsewhere, stop. Don’t deliberately switch destinations during a test.</p>
+      <p>Use the installed desktop app for real dictation. The offline app demo only plays a sample. You can save this exercise as HTML and run it offline.</p>
+      <p>Starting over or leaving the page resets the fields. Your browser, operating system, clipboard manager and dictation tool have their own history controls.</p>
+    </details>
+  </div>
+</div>
 </main>
 <script>
 "use strict";
@@ -104,6 +152,7 @@ const byId = id => document.getElementById(id);
 const selects = ["os","mode","cleanup"].map(byId);
 const options = selects.map(s => Array.from(s.options,o=>o.textContent));
 const names = ["Single line","Multiline","Editable"];
+let privateOnly = false;
 const done = Array(3).fill("Unchecked");
 const cues = document.querySelectorAll(".progress span");
 const tidy = text => text.trim().replace(/\s+/g," ");
@@ -121,12 +170,17 @@ function draw() {
   const labels = selects.map((s,i) => options[i][s.selectedIndex] || options[i][0]);
   const n = done.filter(t=>t!=="Unchecked").length;
   byId("counter").textContent = n+" of 3 checked";
-  const isPrivate = done.includes("Wrong field reported");
-  byId("private").hidden = !isPrivate;
-  byId("routine").hidden = isPrivate;
-  byId("sharing").textContent = isPrivate ? "Stop and report privately" : "Share only the results you see here";
-  byId("copy").textContent = isPrivate ? "Copy for a private report" : "Copy summary";
-  byId("report").value = [isPrivate ? "Private only - Field check v1" : "Dictation field check v1","Computer - "+labels[0],"Delivery - "+labels[1],"Cleanup - "+labels[2],...names.map((s,i)=>s+" - "+done[i])].join("\n");
+  byId("private").hidden = !privateOnly;
+  byId("routine").hidden = privateOnly;
+  byId("sharing").textContent = privateOnly ? "Stop and report privately" : "Your results";
+  byId("copy").disabled = n === 0;
+  byId("copy").textContent = privateOnly ? "Copy private summary" : "Copy summary";
+  byId("next").hidden = privateOnly || n !== done.length || selects[1].value === "Typed test";
+  byId("report").value = [
+    privateOnly ? "Private only - Field check v1" : "Dictation field check v1",
+    "Computer - "+labels[0], "Delivery - "+labels[1], "Cleanup - "+labels[2],
+    ...names.map((s,i)=>s+" - "+done[i])
+  ].join("\n");
   byId("copied").textContent="";
 }
 const editors = names.map((name,i)=>{
@@ -137,6 +191,12 @@ const editors = names.map((name,i)=>{
   const actions=document.createElement("div");actions.className="actions";
   row.append(result,actions);article.append(row);
   function mark(status) {
+    if (privateOnly) return;
+    if (status === "Wrong field reported") {
+      // A late paste or retry must never turn a private report into a public one.
+      privateOnly = true;
+      byId("cases").inert = true;
+    }
     done[i]=status;
     const checked = status!=="Unchecked";
     result.textContent=status==="Wrong field reported"?"Stop here. Report privately.":checked?status:"Waiting for a check";
@@ -153,13 +213,22 @@ const editors = names.map((name,i)=>{
     b.addEventListener("click",fn);actions.append(b);
   }
   button("Check",()=>mark(score(i===2?field.innerText:field.value,prompt,i)),"primary");
-  button("Wrong field",()=>mark("Wrong field reported"));
+  button("Wrong field",()=>{
+    mark("Wrong field reported");
+    byId("private").focus();
+  });
   button("Retry",()=>{clearField();field.focus()},"plain");
   field.addEventListener("input",()=>mark("Unchecked"));
   clearField();return clearField;
 });
 selects.forEach(s=>s.addEventListener("change",draw));
-function reset(){selects.forEach(s=>s.selectedIndex=0);editors.forEach(clear=>clear());draw()}
+function reset(){
+  privateOnly = false;
+  byId("cases").inert = false;
+  selects.forEach(s=>s.selectedIndex=0);
+  editors.forEach(clear=>clear());
+  draw();
+}
 function restart(){reset();byId("f0").focus()}
 byId("reset").addEventListener("click",restart);byId("clear").addEventListener("click",restart);
 byId("copy").addEventListener("click",async()=>{

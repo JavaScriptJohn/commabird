@@ -43,7 +43,8 @@ async function capture(browser) {
   };
   await target('start',button('Try a sample'));
   await target('history',button('History'));
-  await target('field',field);
+  await target('hero',app.locator('.hero'));
+  await target('field',app.locator('.scratchpad'));
   await snap('ready');
   await button('Try a sample').click();
   await page.frameLocator('#float').locator('.mode-recording').waitFor();

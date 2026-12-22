@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/offline-demo.yml'
+      - 'docs/Field-check.html'
       - 'apps/desktop/tools/tour/**'
 
 permissions:
