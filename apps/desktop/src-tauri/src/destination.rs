@@ -139,8 +139,8 @@ impl Destination {
     /// Delay only the first UIA response, with the real input and focus
     /// observers armed. Subsequent checks must still query the actual editor.
     #[cfg(all(test, windows))]
-    pub(crate) fn slow_capture(delay: Duration) -> Self {
-        Self::capture_with(move || std::thread::sleep(delay))
+    pub(crate) fn deferred_capture(before_lookup: impl FnOnce() + Send + 'static) -> Self {
+        Self::capture_with(before_lookup)
     }
 
     /// In the isolated browser and Electron fixtures, move to the next field
